@@ -4,6 +4,7 @@ using AscentService.Application.Ascents.AddAscentPhoto;
 using AscentService.Application.Ascents.DeleteAscent;
 using AscentService.Application.Ascents.ExportMyData;
 using AscentService.Application.Ascents.GetAscentById;
+using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.RemoveAscentPhoto;
 using Common.API.Responses;
@@ -76,6 +77,19 @@ public sealed class AscentsController(ISender sender, IUserContext userContext) 
             new GetAscentByIdQuery(id, CurrentUserOrNull), cancellationToken);
 
         return result.ToActionResult();
+    }
+
+    [HttpGet("peaks/most-climbed")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PagedResponse<MostClimbedPeakResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ListMostClimbedPeaks(
+        [FromQuery] ListMostClimbedPeaksRequest request,
+        CancellationToken cancellationToken)
+    {
+        Result<PagedResult<MostClimbedPeakResponse>> result = await sender.Send(request.ToQuery(), cancellationToken);
+
+        return result.ToActionResult(paged => Ok(paged.ToPagedResponse()));
     }
 
     [HttpGet("by-user/{userId:guid}")]
