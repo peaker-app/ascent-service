@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Domain.Ascents;
 using Common.Application.Pagination;
@@ -23,6 +24,39 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
                 ascent.UserId == userId && ascent.Visibility == AscentVisibility.Public),
             page,
             cancellationToken);
+
+    public async Task<PagedResult<MostClimbedPeakResponse>> ListMostClimbedPeaksAsync(
+        PageRequest page,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<MostClimbedPeakRow> peaks = CountPublicAscentsPerPeak();
+
+        int totalCount = await peaks.CountAsync(cancellationToken);
+
+        List<MostClimbedPeakRow> rows = await peaks
+            .OrderByDescending(peak => peak.AscentCount)
+            .ThenBy(peak => peak.PeakName)
+            .ThenBy(peak => peak.PeakId)
+            .Skip(page.Skip)
+            .Take(page.Size)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<MostClimbedPeakResponse>(
+            [.. rows.Select(row => row.ToResponse())], page.Page, page.Size, totalCount);
+    }
+
+    private IQueryable<MostClimbedPeakRow> CountPublicAscentsPerPeak() =>
+        context.Ascents.AsNoTracking()
+            .Where(ascent => ascent.Visibility == AscentVisibility.Public
+                && !context.DeletedUsers.Any(deletedUser => deletedUser.Id == ascent.UserId))
+            .GroupBy(ascent => ascent.Peak.PeakId)
+            .Select(group => new MostClimbedPeakRow
+            {
+                PeakId = group.Key,
+                PeakName = group.Max(ascent => ascent.Peak.Name)!,
+                PeakAltitudeMeters = group.Max(ascent => ascent.Peak.AltitudeMeters),
+                AscentCount = group.Count()
+            });
 
     private static async Task<PagedResult<AscentSummaryRow>> PaginateAsync(
         IQueryable<Ascent> source,
@@ -52,5 +86,19 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
             .ToListAsync(cancellationToken);
 
         return new PagedResult<AscentSummaryRow>(items, page.Page, page.Size, totalCount);
+    }
+
+    private sealed class MostClimbedPeakRow
+    {
+        public Guid PeakId { get; init; }
+
+        public string PeakName { get; init; } = string.Empty;
+
+        public int PeakAltitudeMeters { get; init; }
+
+        public int AscentCount { get; init; }
+
+        public MostClimbedPeakResponse ToResponse() =>
+            new(PeakId, PeakName, PeakAltitudeMeters, AscentCount);
     }
 }

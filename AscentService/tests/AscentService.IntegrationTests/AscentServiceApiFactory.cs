@@ -176,12 +176,12 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             .ToListAsync();
     }
 
-    public async Task<Guid> InsertAscentDirectlyAsync(Guid userId)
+    public async Task<Guid> InsertAscentDirectlyAsync(Guid userId, PeakSnapshot? onPeak = null)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
 
-        PeakSnapshot peak = PeakCatalog.Register("Aneto", 3404);
+        PeakSnapshot peak = onPeak ?? PeakCatalog.Register("Aneto", 3404);
         AscentDraft draft = new(
             userId,
             peak,
