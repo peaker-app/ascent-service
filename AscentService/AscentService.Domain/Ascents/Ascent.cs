@@ -64,7 +64,8 @@ public sealed class Ascent : AggregateRoot
             ascent.Peak.Name,
             ascent.Peak.AltitudeMeters,
             ascent.AscentDate,
-            ascent.Visibility.ToString()));
+            ascent.Visibility.ToString(),
+            RegisteredAtUtc: null));
 
         return ascent;
     }
@@ -131,7 +132,8 @@ public sealed class Ascent : AggregateRoot
         Peak.Name,
         Peak.AltitudeMeters,
         AscentDate,
-        Visibility.ToString()));
+        Visibility.ToString(),
+        CreatedAtUtc));
 
     public void MarkDeleted()
     {
@@ -148,16 +150,10 @@ public sealed class Ascent : AggregateRoot
     public bool IsPrivateFor(Guid? requesterId) =>
         Visibility is AscentVisibility.Private && requesterId != UserId;
 
-    public bool IsVisibleTo(AscentAudience audience) => audience switch
-    {
-        AscentAudience.Owner => true,
-        AscentAudience.Follower => Visibility is not AscentVisibility.Private,
-        AscentAudience.Stranger => Visibility is AscentVisibility.Public,
-        _ => false
-    };
+    public bool IsVisibleTo(AscentAudience audience) => AscentVisibilities.IsVisibleTo(Visibility, audience);
 
     public bool RequiresPublicProfileFor(AscentAudience audience) =>
-        audience is AscentAudience.Stranger && Visibility is AscentVisibility.Public;
+        AscentVisibilities.RequiresPublicProfile(Visibility, audience);
 
     private static Result Validate(AscentDetails details, DateOnly today)
     {

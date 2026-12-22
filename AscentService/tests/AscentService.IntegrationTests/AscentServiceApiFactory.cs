@@ -14,6 +14,7 @@ using Common.Contracts.Profiles;
 using Common.Contracts.Social;
 using Common.Contracts.Users;
 using Common.Domain.Results;
+using Common.Infrastructure.Persistence.Outbox;
 using MassTransit;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -205,6 +206,29 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
         await context.SaveChangesAsync();
 
         return ascent.Id;
+    }
+
+    public async Task BackdateAscentAsync(Guid ascentId, DateTime createdAtUtc)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        await context.Database.ExecuteSqlAsync(
+            $"UPDATE ascents SET created_at_utc = {createdAtUtc} WHERE id = {ascentId}");
+    }
+
+    public async Task<IReadOnlyList<string>> ReadRegisteredOutboxContentsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        string ascentIdText = ascentId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(message => message.Type.Contains("AscentRegisteredDomainEvent") && message.Content.Contains(ascentIdText))
+            .OrderBy(message => message.OccurredAtUtc)
+            .Select(message => message.Content)
+            .ToListAsync();
     }
 
     internal async Task<DeletedUserSweepResponse> SweepDeletedUsersAsync()

@@ -1,3 +1,4 @@
+using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.ListUserAscents;
@@ -15,6 +16,10 @@ public interface IAscentReader
     Task<PagedResult<AscentSummaryRow>> ListVisibleByUserAsync(
         UserAscentsFilter filter,
         PageRequest page,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AscentFeedSummaryRow>> ListFeedSummariesAsync(
+        IReadOnlyCollection<Guid> ascentIds,
         CancellationToken cancellationToken);
 
     Task<PagedResult<MostClimbedPeakResponse>> ListMostClimbedPeaksAsync(

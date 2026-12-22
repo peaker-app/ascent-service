@@ -53,6 +53,10 @@ public static class AscentErrors
         "Ascent.RelationshipDirectoryUnavailable",
         "El servicio social no está disponible. Inténtalo de nuevo en unos instantes.");
 
+    public static readonly Error SummaryTooManyIds = Error.Validation(
+        "Ascent.SummaryTooManyIds",
+        "Se pueden pedir como mucho 100 ascensiones a la vez.");
+
     public static Error NotFound(Guid ascentId) =>
         Error.NotFound("Ascent.NotFound", $"No existe la ascensión {ascentId}.");
 

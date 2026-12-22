@@ -10,6 +10,8 @@ public interface IAscentRepository
 
     Task<IReadOnlyList<Ascent>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Ascent>> GetBatchAfterAsync(Guid? lastId, int size, CancellationToken cancellationToken);
+
     Task<IReadOnlySet<string>> GetKnownPhotoPublicIdsAsync(
         IReadOnlyCollection<string> candidates,
         CancellationToken cancellationToken);

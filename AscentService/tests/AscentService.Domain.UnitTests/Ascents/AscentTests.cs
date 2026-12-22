@@ -32,6 +32,27 @@ public sealed class AscentTests
     }
 
     [Fact]
+    public void Create_LeavesTheRegistrationInstantToTheOutbox()
+    {
+        Ascent ascent = AscentMother.Registered();
+
+        ascent.DomainEvents.OfType<AscentRegisteredDomainEvent>().Single()
+            .RegisteredAtUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public void Republish_CarriesTheOriginalRegistrationInstant()
+    {
+        Ascent ascent = AscentMother.Registered();
+        ascent.ClearDomainEvents();
+
+        ascent.Republish();
+
+        ascent.DomainEvents.OfType<AscentRegisteredDomainEvent>().Single()
+            .RegisteredAtUtc.Should().Be(ascent.CreatedAtUtc);
+    }
+
+    [Fact]
     public void Create_WithPrivateVisibility_RaisesRegisteredEventCarryingTheVisibility()
     {
         AscentDetails details = new(

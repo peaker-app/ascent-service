@@ -9,4 +9,5 @@ public sealed record AscentRegisteredDomainEvent(
     string PeakName,
     int PeakAltitudeMeters,
     DateOnly AscentDate,
-    string Visibility) : IDomainEvent;
+    string Visibility,
+    DateTime? RegisteredAtUtc) : IDomainEvent;
