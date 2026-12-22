@@ -145,8 +145,19 @@ public sealed class Ascent : AggregateRoot
 
     public bool IsOwnedBy(Guid userId) => UserId == userId;
 
-    public bool IsVisibleTo(Guid? requesterId) =>
-        Visibility is AscentVisibility.Public || requesterId == UserId;
+    public bool IsPrivateFor(Guid? requesterId) =>
+        Visibility is AscentVisibility.Private && requesterId != UserId;
+
+    public bool IsVisibleTo(AscentAudience audience) => audience switch
+    {
+        AscentAudience.Owner => true,
+        AscentAudience.Follower => Visibility is not AscentVisibility.Private,
+        AscentAudience.Stranger => Visibility is AscentVisibility.Public,
+        _ => false
+    };
+
+    public bool RequiresPublicProfileFor(AscentAudience audience) =>
+        audience is AscentAudience.Stranger && Visibility is AscentVisibility.Public;
 
     private static Result Validate(AscentDetails details, DateOnly today)
     {

@@ -37,6 +37,7 @@ public static class DependencyInjection
             bus.AddConsumer<PeakRenamedConsumer>();
             bus.AddTemporaryConsumer<PeakUpdatedConsumer>();
             bus.AddTemporaryConsumer<ProfileUpdatedConsumer>();
+            bus.AddTemporaryConsumer<FollowAcceptedConsumer>();
             bus.AddConsumer<UserDeletedConsumer>();
             bus.AddConsumer<UserEmailConfirmedConsumer>();
         }));
@@ -130,6 +131,32 @@ public static class DependencyInjection
         services.AddScoped<IProfileDirectory>(provider => new CachingProfileDirectory(
             provider.GetRequiredService<AccountProfileHttpClient>(),
             provider.GetRequiredService<IMemoryCache>()));
+
+        services.AddRelationshipDirectory(configuration);
+    }
+
+    private static void AddRelationshipDirectory(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RelationshipDirectoryOptions>()
+            .Bind(configuration.GetSection(RelationshipDirectoryOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<SocialRelationshipHttpClient>(ConfigureRelationshipDirectory)
+            .AddStandardResilienceHandler();
+
+        services.AddScoped<IRelationshipDirectory>(provider => new CachingRelationshipDirectory(
+            provider.GetRequiredService<SocialRelationshipHttpClient>(),
+            provider.GetRequiredService<IMemoryCache>()));
+    }
+
+    private static void ConfigureRelationshipDirectory(IServiceProvider provider, HttpClient client)
+    {
+        RelationshipDirectoryOptions options =
+            provider.GetRequiredService<IOptions<RelationshipDirectoryOptions>>().Value;
+
+        client.BaseAddress = options.BaseAddress;
+        client.Timeout = options.RequestTimeout;
     }
 
     private static void ConfigurePeakCatalog(IServiceProvider provider, HttpClient client)

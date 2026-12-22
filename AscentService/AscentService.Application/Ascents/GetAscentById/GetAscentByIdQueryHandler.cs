@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Ascents.Mappings;
 using AscentService.Domain.Ascents;
 using Common.Application.Messaging;
@@ -8,6 +9,7 @@ namespace AscentService.Application.Ascents.GetAscentById;
 
 internal sealed class GetAscentByIdQueryHandler(
     IAscentRepository ascentRepository,
+    AudienceResolver audienceResolver,
     IProfileDirectory profileDirectory,
     IPhotoUrlSigner photoUrlSigner) : IQueryHandler<GetAscentByIdQuery, AscentResponse>
 {
@@ -17,25 +19,35 @@ internal sealed class GetAscentByIdQueryHandler(
     {
         Ascent? ascent = await ascentRepository.GetByIdAsync(query.AscentId, cancellationToken);
 
-        if (ascent is null || !ascent.IsVisibleTo(query.RequesterId))
+        if (ascent is null || ascent.IsPrivateFor(query.RequesterId))
         {
             return Result.Failure<AscentResponse>(AscentErrors.NotFound(query.AscentId));
         }
 
-        if (query.RequesterId == ascent.UserId)
-        {
-            return ascent.ToResponse(photoUrlSigner);
-        }
+        AscentAudience audience =
+            await audienceResolver.ResolveAsync(ascent.UserId, query.RequesterId, cancellationToken);
+        Result access = await EnsureVisibleAsync(ascent, audience, cancellationToken);
 
-        Result ownerIsReachable = await EnsureOwnerProfileIsPublicAsync(ascent, cancellationToken);
-
-        return ownerIsReachable.IsSuccess
+        return access.IsSuccess
             ? ascent.ToResponse(photoUrlSigner)
-            : Result.Failure<AscentResponse>(ownerIsReachable.Error);
+            : Result.Failure<AscentResponse>(access.Error);
     }
 
-    private async Task<Result> EnsureOwnerProfileIsPublicAsync(Ascent ascent, CancellationToken cancellationToken)
+    private async Task<Result> EnsureVisibleAsync(
+        Ascent ascent,
+        AscentAudience audience,
+        CancellationToken cancellationToken)
     {
+        if (!ascent.IsVisibleTo(audience))
+        {
+            return Result.Failure(AscentErrors.NotFound(ascent.Id));
+        }
+
+        if (!ascent.RequiresPublicProfileFor(audience))
+        {
+            return Result.Success();
+        }
+
         Result<bool> profileIsPublic = await profileDirectory.IsProfilePublicAsync(ascent.UserId, cancellationToken);
 
         return profileIsPublic.IsSuccess && profileIsPublic.Value

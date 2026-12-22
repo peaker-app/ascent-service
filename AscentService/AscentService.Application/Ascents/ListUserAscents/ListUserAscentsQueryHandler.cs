@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.Mappings;
 using AscentService.Domain.Ascents;
@@ -10,6 +11,7 @@ namespace AscentService.Application.Ascents.ListUserAscents;
 
 internal sealed class ListUserAscentsQueryHandler(
     IAscentReader ascentReader,
+    AudienceResolver audienceResolver,
     IProfileDirectory profileDirectory,
     IPhotoUrlSigner photoUrlSigner)
     : IQueryHandler<ListUserAscentsQuery, PagedResult<AscentSummaryResponse>>
@@ -18,33 +20,56 @@ internal sealed class ListUserAscentsQueryHandler(
         ListUserAscentsQuery query,
         CancellationToken cancellationToken)
     {
-        Result validation = await ValidateAsync(query, cancellationToken);
-
-        if (validation.IsFailure)
-        {
-            return Result.Failure<PagedResult<AscentSummaryResponse>>(validation.Error);
-        }
-
-        PagedResult<AscentSummaryRow> page =
-            await ascentReader.ListPublicByUserAsync(query.TargetUserId, query.Page, cancellationToken);
-
-        return page.ToResponse(photoUrlSigner);
-    }
-
-    private async Task<Result> ValidateAsync(ListUserAscentsQuery query, CancellationToken cancellationToken)
-    {
         Result page = query.Page.Validate();
 
-        if (page.IsFailure || query.RequesterId == query.TargetUserId)
+        if (page.IsFailure)
         {
-            return page;
+            return Result.Failure<PagedResult<AscentSummaryResponse>>(page.Error);
         }
 
-        Result<bool> profileIsPublic =
-            await profileDirectory.IsProfilePublicAsync(query.TargetUserId, cancellationToken);
+        AscentAudience audience =
+            await audienceResolver.ResolveAsync(query.TargetUserId, query.RequesterId, cancellationToken);
+        Result access = await EnsureListableAsync(query.TargetUserId, audience, cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result.Failure<PagedResult<AscentSummaryResponse>>(access.Error);
+        }
+
+        UserAscentsFilter filter = new(query.TargetUserId, AscentVisibilities.ListedFor(audience));
+
+        return await ListAsync(filter, query.Page, cancellationToken);
+    }
+
+    private async Task<Result> EnsureListableAsync(
+        Guid targetUserId,
+        AscentAudience audience,
+        CancellationToken cancellationToken)
+    {
+        if (audience is AscentAudience.Blocked)
+        {
+            return Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
+        }
+
+        if (audience is not AscentAudience.Stranger)
+        {
+            return Result.Success();
+        }
+
+        Result<bool> profileIsPublic = await profileDirectory.IsProfilePublicAsync(targetUserId, cancellationToken);
 
         return profileIsPublic.IsSuccess && profileIsPublic.Value
             ? Result.Success()
-            : Result.Failure(AscentErrors.ProfileNotVisible(query.TargetUserId));
+            : Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
+    }
+
+    private async Task<Result<PagedResult<AscentSummaryResponse>>> ListAsync(
+        UserAscentsFilter filter,
+        PageRequest page,
+        CancellationToken cancellationToken)
+    {
+        PagedResult<AscentSummaryRow> rows = await ascentReader.ListVisibleByUserAsync(filter, page, cancellationToken);
+
+        return rows.ToResponse(photoUrlSigner);
     }
 }

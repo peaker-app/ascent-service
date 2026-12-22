@@ -1,6 +1,7 @@
 using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
+using AscentService.Application.Ascents.ListUserAscents;
 using AscentService.Domain.Ascents;
 using Common.Application.Pagination;
 using Microsoft.EntityFrameworkCore;
@@ -15,13 +16,13 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
         CancellationToken cancellationToken) =>
         PaginateAsync(context.Ascents.Where(ascent => ascent.UserId == userId), page, cancellationToken);
 
-    public Task<PagedResult<AscentSummaryRow>> ListPublicByUserAsync(
-        Guid userId,
+    public Task<PagedResult<AscentSummaryRow>> ListVisibleByUserAsync(
+        UserAscentsFilter filter,
         PageRequest page,
         CancellationToken cancellationToken) =>
         PaginateAsync(
             context.Ascents.Where(ascent =>
-                ascent.UserId == userId && ascent.Visibility == AscentVisibility.Public),
+                ascent.UserId == filter.UserId && filter.Visibilities.Contains(ascent.Visibility)),
             page,
             cancellationToken);
 
