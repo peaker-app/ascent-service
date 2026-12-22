@@ -24,6 +24,38 @@ public sealed class AccountProfileHttpClientTests
     }
 
     [Fact]
+    public async Task IsProfilePublicAsync_WhenTheCardSaysPublic_ReportsAPublicProfile()
+    {
+        using StubHttpMessageHandler handler =
+            StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"visibility":"Public"}""");
+
+        Result<bool> result = await DirectoryOver(handler).IsProfilePublicAsync(UserId, CancellationToken.None);
+
+        result.Value.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsProfilePublicAsync_WhenAClosedProfileAnswers200WithItsCard_ReportsANonPublicProfile()
+    {
+        using StubHttpMessageHandler handler =
+            StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"visibility":"Private","bio":null}""");
+
+        Result<bool> result = await DirectoryOver(handler).IsProfilePublicAsync(UserId, CancellationToken.None);
+
+        result.Value.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task IsProfilePublicAsync_WhenTheBodyIsNotJson_ReturnsProfileDirectoryUnavailable()
+    {
+        using StubHttpMessageHandler handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, "<html>");
+
+        Result<bool> result = await DirectoryOver(handler).IsProfilePublicAsync(UserId, CancellationToken.None);
+
+        result.Error.Should().Be(AscentErrors.ProfileDirectoryUnavailable);
+    }
+
+    [Fact]
     public async Task IsProfilePublicAsync_WhenTheProfileAnswers404_ReportsANonPublicProfile()
     {
         using StubHttpMessageHandler handler = StubHttpMessageHandler.Responding(HttpStatusCode.NotFound);
