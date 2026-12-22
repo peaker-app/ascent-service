@@ -1,5 +1,6 @@
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
+using AscentService.Application.Ascents.ListUserAscents;
 using Common.Application.Pagination;
 
 namespace AscentService.Application.Abstractions;
@@ -11,8 +12,8 @@ public interface IAscentReader
         PageRequest page,
         CancellationToken cancellationToken);
 
-    Task<PagedResult<AscentSummaryRow>> ListPublicByUserAsync(
-        Guid userId,
+    Task<PagedResult<AscentSummaryRow>> ListVisibleByUserAsync(
+        UserAscentsFilter filter,
         PageRequest page,
         CancellationToken cancellationToken);
 

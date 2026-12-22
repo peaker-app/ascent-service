@@ -47,6 +47,22 @@ public sealed class PhotoDeliveryEndpointTests(AscentServiceApiFactory factory)
     }
 
     [Fact]
+    public async Task GetById_AfterTurningTheAscentFollowersOnly_ShortensThePhotoUrlLifetimeLikeAPrivateOne()
+    {
+        using HttpClient owner = await factory.CreateConfirmedClientAsync(ApiTestHelpers.NewUserId());
+        Guid ascentId = await owner.RegisterAscentAsync(RegisterBody("Public"));
+        await owner.AddPhotoAsync(ascentId);
+
+        long asPublic = await ReadPhotoTokenExpiryAsync(owner, ascentId);
+        await owner.PutAsJsonAsync(ApiTestHelpers.AscentRoute(ascentId), UpdateBody("FollowersOnly"));
+        long asFollowersOnly = await ReadPhotoTokenExpiryAsync(owner, ascentId);
+        await owner.PutAsJsonAsync(ApiTestHelpers.AscentRoute(ascentId), UpdateBody("Private"));
+        long asPrivate = await ReadPhotoTokenExpiryAsync(owner, ascentId);
+
+        asFollowersOnly.Should().BeLessThan(asPublic).And.BeCloseTo(asPrivate, 5);
+    }
+
+    [Fact]
     public async Task AddPhoto_LeavesTheAssetInQuarantineUntilTheOutboxConfirmsIt()
     {
         using HttpClient owner = await factory.CreateConfirmedClientAsync(ApiTestHelpers.NewUserId());

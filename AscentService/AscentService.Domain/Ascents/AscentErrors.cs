@@ -49,6 +49,10 @@ public static class AscentErrors
         "Ascent.ProfileDirectoryUnavailable",
         "El servicio de perfiles no está disponible. Inténtalo de nuevo en unos instantes.");
 
+    public static readonly Error RelationshipDirectoryUnavailable = Error.Unavailable(
+        "Ascent.RelationshipDirectoryUnavailable",
+        "El servicio social no está disponible. Inténtalo de nuevo en unos instantes.");
+
     public static Error NotFound(Guid ascentId) =>
         Error.NotFound("Ascent.NotFound", $"No existe la ascensión {ascentId}.");
 

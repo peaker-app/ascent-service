@@ -155,36 +155,62 @@ public sealed class AscentTests
         ascent.Peak.Should().BeSameAs(original);
     }
 
-    [Fact]
-    public void IsVisibleTo_WhenPublicAndRequesterIsAnonymous_ReturnsTrue()
+    [Theory]
+    [InlineData(AscentVisibility.Public, AscentAudience.Owner, true)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Follower, true)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Stranger, true)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Blocked, false)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Owner, true)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Follower, true)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Stranger, false)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Blocked, false)]
+    [InlineData(AscentVisibility.Private, AscentAudience.Owner, true)]
+    [InlineData(AscentVisibility.Private, AscentAudience.Follower, false)]
+    [InlineData(AscentVisibility.Private, AscentAudience.Stranger, false)]
+    [InlineData(AscentVisibility.Private, AscentAudience.Blocked, false)]
+    public void IsVisibleTo_AppliesTheVisibilityTable(
+        AscentVisibility visibility,
+        AscentAudience audience,
+        bool expected)
     {
-        Ascent ascent = AscentMother.Registered();
+        Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: visibility));
 
-        ascent.IsVisibleTo(null).Should().BeTrue();
+        ascent.IsVisibleTo(audience).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(AscentVisibility.Public, AscentAudience.Stranger, true)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Follower, false)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Owner, false)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Stranger, false)]
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Follower, false)]
+    public void RequiresPublicProfileFor_OnlyAPublicAscentSeenByAStranger(
+        AscentVisibility visibility,
+        AscentAudience audience,
+        bool expected)
+    {
+        Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: visibility));
+
+        ascent.RequiresPublicProfileFor(audience).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(AscentVisibility.Private, true)]
+    [InlineData(AscentVisibility.FollowersOnly, false)]
+    [InlineData(AscentVisibility.Public, false)]
+    public void IsPrivateFor_AnotherUser_OnlyWhenPrivate(AscentVisibility visibility, bool expected)
+    {
+        Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: visibility));
+
+        ascent.IsPrivateFor(Guid.CreateVersion7()).Should().Be(expected);
     }
 
     [Fact]
-    public void IsVisibleTo_WhenPrivateAndRequesterIsAnonymous_ReturnsFalse()
+    public void IsPrivateFor_TheOwner_IsFalse()
     {
         Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: AscentVisibility.Private));
 
-        ascent.IsVisibleTo(null).Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsVisibleTo_WhenPrivateAndRequesterIsTheOwner_ReturnsTrue()
-    {
-        Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: AscentVisibility.Private));
-
-        ascent.IsVisibleTo(AscentMother.OwnerId).Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsVisibleTo_WhenPrivateAndRequesterIsAnotherUser_ReturnsFalse()
-    {
-        Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: AscentVisibility.Private));
-
-        ascent.IsVisibleTo(Guid.CreateVersion7()).Should().BeFalse();
+        ascent.IsPrivateFor(AscentMother.OwnerId).Should().BeFalse();
     }
 
     [Fact]

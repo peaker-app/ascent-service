@@ -11,6 +11,7 @@ using AscentService.IntegrationTests.Fakes;
 using Common.Application.Abstractions;
 using Common.Contracts.Peaks;
 using Common.Contracts.Profiles;
+using Common.Contracts.Social;
 using Common.Contracts.Users;
 using Common.Domain.Results;
 using MassTransit;
@@ -48,6 +49,8 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
     internal FakePeakCatalog PeakCatalog { get; } = new();
 
     internal FakeProfileDirectory ProfileDirectory { get; } = new();
+
+    internal FakeRelationshipDirectory RelationshipDirectory { get; } = new();
 
     internal FakePhotoStorage PhotoStorage { get; } = new();
 
@@ -149,6 +152,14 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
     }
 
     public async Task PublishProfileUpdatedAsync(ProfileUpdated message)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
+
+        await publishEndpoint.Publish(message);
+    }
+
+    public async Task PublishFollowAcceptedAsync(FollowAccepted message)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
@@ -334,6 +345,10 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             services.AddScoped<IProfileDirectory>(provider => new CachingProfileDirectory(
                 ProfileDirectory, provider.GetRequiredService<IMemoryCache>()));
 
+            services.RemoveAll<IRelationshipDirectory>();
+            services.AddScoped<IRelationshipDirectory>(provider => new CachingRelationshipDirectory(
+                RelationshipDirectory, provider.GetRequiredService<IMemoryCache>()));
+
             services.RemoveAll<IPhotoStorage>();
             services.AddSingleton<IPhotoStorage>(PhotoStorage);
 
@@ -384,6 +399,7 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             ["Jwt:Audiences:0"] = TestTokenSigning.Audience,
             ["PeakCatalog:BaseAddress"] = "http://peak-service.test/",
             ["ProfileDirectory:BaseAddress"] = "http://account-service.test/",
+            ["RelationshipDirectory:BaseAddress"] = "http://social-service.test/",
             ["Cloudinary:CloudName"] = "test",
             ["Cloudinary:ApiKey"] = "test",
             ["Cloudinary:ApiSecret"] = "test",

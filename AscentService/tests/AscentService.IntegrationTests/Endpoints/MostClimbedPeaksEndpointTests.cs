@@ -27,6 +27,37 @@ public sealed class MostClimbedPeaksEndpointTests(AscentServiceApiFactory factor
     }
 
     [Fact]
+    public async Task MostClimbed_LeavesOutTheFollowersOnlyAscents()
+    {
+        PeakSnapshot peak = factory.PeakCatalog.Register("Mulhacén", 3479);
+        await RegisterAscentsAsync(peak, AscentVisibility.Public, times: 1);
+        await RegisterAscentsAsync(peak, AscentVisibility.FollowersOnly, times: 2);
+
+        MostClimbedPeakResponse? entry = (await ReadRankingAsync()).SingleOrDefault(item => item.PeakId == peak.PeakId);
+
+        entry!.AscentCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task MostClimbed_AfterTurningTheOnlyAscentFollowersOnly_DropsThePeak()
+    {
+        PeakSnapshot peak = factory.PeakCatalog.Register("Veleta", 3396);
+        using HttpClient climber = await factory.CreateConfirmedClientAsync(ApiTestHelpers.NewUserId());
+        Guid ascentId = await climber.RegisterAscentAsync(new
+        {
+            peakId = peak.PeakId,
+            ascentDate = "2026-07-01",
+            visibility = nameof(AscentVisibility.Public)
+        });
+
+        await climber.PutAsJsonAsync(
+            ApiTestHelpers.AscentRoute(ascentId),
+            new { ascentDate = "2026-07-01", visibility = nameof(AscentVisibility.FollowersOnly) });
+
+        (await ReadRankingAsync()).Should().NotContain(item => item.PeakId == peak.PeakId);
+    }
+
+    [Fact]
     public async Task MostClimbed_RanksThePeaksByTheirNumberOfAscents()
     {
         PeakSnapshot busier = factory.PeakCatalog.Register("Mulhacén", 3479);
