@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.ListUserAscents;
@@ -25,6 +26,25 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
                 ascent.UserId == filter.UserId && filter.Visibilities.Contains(ascent.Visibility)),
             page,
             cancellationToken);
+
+    public async Task<IReadOnlyList<AscentFeedSummaryRow>> ListFeedSummariesAsync(
+        IReadOnlyCollection<Guid> ascentIds,
+        CancellationToken cancellationToken) =>
+        await context.Ascents.AsNoTracking()
+            .Where(ascent => ascentIds.Contains(ascent.Id))
+            .Select(ascent => new AscentFeedSummaryRow(
+                ascent.Id,
+                ascent.UserId,
+                ascent.Peak.PeakId,
+                ascent.Peak.Name,
+                ascent.Peak.AltitudeMeters,
+                ascent.AscentDate,
+                ascent.Visibility,
+                ascent.Photos
+                    .OrderBy(photo => photo.Position)
+                    .Select(photo => photo.CloudinaryPublicId)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken);
 
     public async Task<PagedResult<MostClimbedPeakResponse>> ListMostClimbedPeaksAsync(
         PageRequest page,

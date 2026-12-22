@@ -26,6 +26,16 @@ internal sealed class AscentRepository(AscentDbContext context) : IAscentReposit
             .Where(ascent => ascent.UserId == userId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Ascent>> GetBatchAfterAsync(
+        Guid? lastId,
+        int size,
+        CancellationToken cancellationToken) =>
+        await context.Ascents
+            .Where(ascent => lastId == null || ascent.Id > lastId)
+            .OrderBy(ascent => ascent.Id)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlySet<string>> GetKnownPhotoPublicIdsAsync(
         IReadOnlyCollection<string> candidates,
         CancellationToken cancellationToken)

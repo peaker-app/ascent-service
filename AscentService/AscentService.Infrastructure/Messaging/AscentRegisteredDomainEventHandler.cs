@@ -23,7 +23,8 @@ internal sealed class AscentRegisteredDomainEventHandler(IPublishEndpoint publis
                 PeakName = domainEvent.PeakName,
                 PeakAltitudeM = domainEvent.PeakAltitudeMeters,
                 AscentDate = domainEvent.AscentDate,
-                Visibility = domainEvent.Visibility
+                Visibility = domainEvent.Visibility,
+                RegisteredAtUtc = domainEvent.RegisteredAtUtc
             },
             cancellationToken);
 }

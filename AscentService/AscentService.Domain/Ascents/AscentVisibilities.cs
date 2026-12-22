@@ -13,4 +13,15 @@ public static class AscentVisibilities
         AscentAudience.Blocked => [],
         _ => Public
     };
+
+    public static bool IsVisibleTo(AscentVisibility visibility, AscentAudience audience) => audience switch
+    {
+        AscentAudience.Owner => true,
+        AscentAudience.Follower => visibility is not AscentVisibility.Private,
+        AscentAudience.Stranger => visibility is AscentVisibility.Public,
+        _ => false
+    };
+
+    public static bool RequiresPublicProfile(AscentVisibility visibility, AscentAudience audience) =>
+        audience is AscentAudience.Stranger && visibility is AscentVisibility.Public;
 }

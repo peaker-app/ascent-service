@@ -4,6 +4,7 @@ using AscentService.Application.Ascents.AddAscentPhoto;
 using AscentService.Application.Ascents.DeleteAscent;
 using AscentService.Application.Ascents.ExportMyData;
 using AscentService.Application.Ascents.GetAscentById;
+using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.RemoveAscentPhoto;
@@ -75,6 +76,18 @@ public sealed class AscentsController(ISender sender, IUserContext userContext) 
     {
         Result<AscentResponse> result = await sender.Send(
             new GetAscentByIdQuery(id, CurrentUserOrNull), cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    [HttpGet("summaries")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<AscentFeedSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ListSummaries([FromQuery] Guid[] ids, CancellationToken cancellationToken)
+    {
+        Result<IReadOnlyList<AscentFeedSummaryResponse>> result =
+            await sender.Send(new GetAscentSummariesQuery(ids, CurrentUserOrNull), cancellationToken);
 
         return result.ToActionResult();
     }

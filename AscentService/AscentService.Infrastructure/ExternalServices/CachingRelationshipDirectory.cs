@@ -30,6 +30,12 @@ public sealed class CachingRelationshipDirectory(IRelationshipDirectory inner, I
         return relationship;
     }
 
+    public Task<Result<IReadOnlyDictionary<Guid, OwnerRelationship>>> FindManyAsync(
+        Guid viewerId,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken cancellationToken) =>
+        inner.FindManyAsync(viewerId, ownerIds, cancellationToken);
+
     public static void Evict(IMemoryCache cache, Guid followerId, Guid followeeId) =>
         cache.Remove(KeyFor(followerId, followeeId));
 

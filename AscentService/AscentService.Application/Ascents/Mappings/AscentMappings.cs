@@ -1,5 +1,6 @@
 using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.GetAscentById;
+using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Domain.Ascents;
 using Common.Application.Pagination;
@@ -23,7 +24,17 @@ internal static class AscentMappings
         row.PeakAltitudeMeters,
         row.AscentDate,
         row.Visibility.ToString(),
-        SignThumbnail(row, signer));
+        SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer));
+
+    public static AscentFeedSummaryResponse ToResponse(this AscentFeedSummaryRow row, IPhotoUrlSigner signer) => new(
+        row.Id,
+        row.UserId,
+        row.PeakId,
+        row.PeakName,
+        row.PeakAltitudeMeters,
+        row.AscentDate,
+        row.Visibility.ToString(),
+        SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer));
 
     public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer) => new(
         ascent.Id,
@@ -54,8 +65,6 @@ internal static class AscentMappings
         conditions.Wind?.ToString(),
         conditions.Trail?.ToString());
 
-    private static string? SignThumbnail(AscentSummaryRow row, IPhotoUrlSigner signer) =>
-        row.ThumbnailPublicId is null
-            ? null
-            : signer.Sign(row.ThumbnailPublicId, PhotoDeliveryLifetime.For(row.Visibility));
+    private static string? SignThumbnail(string? publicId, AscentVisibility visibility, IPhotoUrlSigner signer) =>
+        publicId is null ? null : signer.Sign(publicId, PhotoDeliveryLifetime.For(visibility));
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using AscentService.Application.Ascents.ReplayAllAscents;
 using AscentService.Application.Ascents.ReplayUserAscents;
 using System.Net.Http.Json;
 using FluentAssertions;
@@ -66,4 +67,49 @@ public sealed class AdminAscentsEndpointTests(AscentServiceApiFactory factory)
         peakId = factory.PeakCatalog.Register("Aneto", 3404).PeakId,
         ascentDate = "2026-07-01"
     };
+    [Fact]
+    public async Task ReplayAll_AsAdmin_Returns202AndKeepsTheOriginalRegistrationInstant()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        Guid ascentId = await factory.InsertAscentDirectlyAsync(userId);
+        DateTime registeredAYearAgo = new(2025, 12, 22, 9, 30, 0, DateTimeKind.Utc);
+        await factory.BackdateAscentAsync(ascentId, registeredAYearAgo);
+        using HttpClient admin = factory.CreateAdminClient(ApiTestHelpers.NewUserId());
+
+        HttpResponseMessage response = await admin.PostAsync(new Uri("/api/admin/ascents/replay", UriKind.Relative), null);
+        AscentReplayAllResponse? replayed = await response.Content.ReadFromJsonAsync<AscentReplayAllResponse>();
+        IReadOnlyList<string> published = await factory.ReadRegisteredOutboxContentsAsync(ascentId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        replayed!.AscentsRepublished.Should().BeGreaterThanOrEqualTo(1);
+        RegisteredAtOf(published[^1]).Should().Be(registeredAYearAgo);
+    }
+
+    [Fact]
+    public async Task Register_LeavesTheRegistrationInstantEmptyForTheOutboxToFill()
+    {
+        Guid ascentId = await factory.InsertAscentDirectlyAsync(ApiTestHelpers.NewUserId());
+
+        IReadOnlyList<string> published = await factory.ReadRegisteredOutboxContentsAsync(ascentId);
+
+        RegisteredAtOf(published[0]).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReplayAll_WithoutTheAdminRole_Returns403()
+    {
+        using HttpClient user = factory.CreateAuthenticatedClient(ApiTestHelpers.NewUserId());
+
+        HttpResponseMessage response = await user.PostAsync(new Uri("/api/admin/ascents/replay", UriKind.Relative), null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private static DateTime? RegisteredAtOf(string content)
+    {
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(content);
+        System.Text.Json.JsonElement value = document.RootElement.GetProperty("registeredAtUtc");
+
+        return value.ValueKind == System.Text.Json.JsonValueKind.Null ? null : value.GetDateTime().ToUniversalTime();
+    }
 }
