@@ -275,6 +275,33 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             .FirstOrDefaultAsync();
     }
 
+    public async Task<int?> ReadPeakAltitudeAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        return await context.Ascents
+            .AsNoTracking()
+            .Where(ascent => ascent.Id == ascentId)
+            .Select(ascent => (int?)ascent.Peak.AltitudeMeters)
+            .FirstOrDefaultAsync();
+    }
+
+    public async Task<bool> WaitForPeakAltitudeAsync(Guid ascentId, int expectedAltitude)
+    {
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            if (await ReadPeakAltitudeAsync(ascentId) == expectedAltitude)
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        return false;
+    }
+
     public async Task<bool> WaitForPeakNameAsync(Guid ascentId, string expectedName)
     {
         for (int attempt = 0; attempt < 20; attempt++)
