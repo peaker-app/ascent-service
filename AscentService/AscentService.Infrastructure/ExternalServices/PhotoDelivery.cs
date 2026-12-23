@@ -9,9 +9,8 @@ public static class PhotoDelivery
     public const string StoredFormat = "webp";
 
     private const string StripProfileFlag = "strip_profile";
-    private const string StripExifFlag = "strip_exif";
     private const string AutomaticQuality = "auto";
 
     public static Transformation Sanitizing() =>
-        new Transformation().Quality(AutomaticQuality).Flags(StripProfileFlag, StripExifFlag);
+        new Transformation().Quality(AutomaticQuality).Flags(StripProfileFlag);
 }
