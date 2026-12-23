@@ -51,14 +51,14 @@ internal sealed class ListUserAscentsQueryHandler(
             return Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
         }
 
-        if (audience is not AscentAudience.Stranger)
+        if (audience is AscentAudience.Owner)
         {
             return Result.Success();
         }
 
-        Result<bool> profileIsPublic = await profileDirectory.IsProfilePublicAsync(targetUserId, cancellationToken);
+        Result<OwnerProfileExposure> exposure = await profileDirectory.GetExposureAsync(targetUserId, cancellationToken);
 
-        return profileIsPublic.IsSuccess && profileIsPublic.Value
+        return exposure.IsSuccess && AscentVisibilities.IsAllowedBy(exposure.Value, AscentVisibility.Public, audience)
             ? Result.Success()
             : Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
     }

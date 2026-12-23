@@ -4,6 +4,8 @@ public interface IAscentRepository
 {
     Task<Ascent?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<Ascent?> GetByPhotoIdAsync(Guid photoId, CancellationToken cancellationToken);
+
     Task<Ascent?> GetByClientAscentIdAsync(Guid userId, Guid clientAscentId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Ascent>> GetByPeakIdAsync(Guid peakId, CancellationToken cancellationToken);

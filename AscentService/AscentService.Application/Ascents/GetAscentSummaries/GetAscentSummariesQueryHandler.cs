@@ -29,39 +29,40 @@ internal sealed class GetAscentSummariesQueryHandler(
         Guid[] owners = [.. rows.Select(row => row.UserId).Distinct()];
         IReadOnlyDictionary<Guid, AscentAudience> audiences =
             await audienceResolver.ResolveManyAsync(owners, query.RequesterId, cancellationToken);
-        IReadOnlySet<Guid> publicOwners = await PublicOwnersAsync(rows, audiences, cancellationToken);
+        IReadOnlyDictionary<Guid, OwnerProfileExposure> exposures = await ExposuresAsync(rows, audiences, cancellationToken);
 
         return rows
-            .Where(row => IsVisible(row, audiences[row.UserId], publicOwners))
+            .Where(row => IsVisible(row, audiences[row.UserId], exposures))
             .Select(row => row.ToResponse(photoUrlSigner))
             .ToList();
     }
 
-    private async Task<IReadOnlySet<Guid>> PublicOwnersAsync(
+    private async Task<IReadOnlyDictionary<Guid, OwnerProfileExposure>> ExposuresAsync(
         IReadOnlyList<AscentFeedSummaryRow> rows,
         IReadOnlyDictionary<Guid, AscentAudience> audiences,
         CancellationToken cancellationToken)
     {
-        HashSet<Guid> publicOwners = [];
+        Dictionary<Guid, OwnerProfileExposure> exposures = [];
         IEnumerable<Guid> candidates = rows
-            .Where(row => AscentVisibilities.RequiresPublicProfile(row.Visibility, audiences[row.UserId]))
+            .Where(row => AscentVisibilities.RequiresOwnerProfile(row.Visibility, audiences[row.UserId]))
             .Select(row => row.UserId)
             .Distinct();
 
         foreach (Guid ownerId in candidates)
         {
-            Result<bool> isPublic = await profileDirectory.IsProfilePublicAsync(ownerId, cancellationToken);
-
-            if (isPublic.IsSuccess && isPublic.Value)
-            {
-                publicOwners.Add(ownerId);
-            }
+            Result<OwnerProfileExposure> exposure = await profileDirectory.GetExposureAsync(ownerId, cancellationToken);
+            exposures[ownerId] = exposure.IsSuccess ? exposure.Value : OwnerProfileExposure.NotVisible;
         }
 
-        return publicOwners;
+        return exposures;
     }
 
-    private static bool IsVisible(AscentFeedSummaryRow row, AscentAudience audience, IReadOnlySet<Guid> publicOwners) =>
-        AscentVisibilities.IsVisibleTo(row.Visibility, audience)
-        && (!AscentVisibilities.RequiresPublicProfile(row.Visibility, audience) || publicOwners.Contains(row.UserId));
+    private static bool IsVisible(
+        AscentFeedSummaryRow row,
+        AscentAudience audience,
+        IReadOnlyDictionary<Guid, OwnerProfileExposure> exposures) =>
+        (audience is AscentAudience.Owner || row.ModerationStatus is ModerationStatus.Visible)
+        && AscentVisibilities.IsVisibleTo(row.Visibility, audience)
+        && (!AscentVisibilities.RequiresOwnerProfile(row.Visibility, audience)
+            || AscentVisibilities.IsAllowedBy(exposures[row.UserId], row.Visibility, audience));
 }

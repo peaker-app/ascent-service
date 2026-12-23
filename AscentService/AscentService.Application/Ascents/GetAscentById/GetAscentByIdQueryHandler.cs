@@ -29,7 +29,7 @@ internal sealed class GetAscentByIdQueryHandler(
         Result access = await EnsureVisibleAsync(ascent, audience, cancellationToken);
 
         return access.IsSuccess
-            ? ascent.ToResponse(photoUrlSigner)
+            ? ascent.ToResponse(photoUrlSigner, audience)
             : Result.Failure<AscentResponse>(access.Error);
     }
 
@@ -43,14 +43,14 @@ internal sealed class GetAscentByIdQueryHandler(
             return Result.Failure(AscentErrors.NotFound(ascent.Id));
         }
 
-        if (!ascent.RequiresPublicProfileFor(audience))
+        if (!ascent.RequiresOwnerProfileFor(audience))
         {
             return Result.Success();
         }
 
-        Result<bool> profileIsPublic = await profileDirectory.IsProfilePublicAsync(ascent.UserId, cancellationToken);
+        Result<OwnerProfileExposure> exposure = await profileDirectory.GetExposureAsync(ascent.UserId, cancellationToken);
 
-        return profileIsPublic.IsSuccess && profileIsPublic.Value
+        return exposure.IsSuccess && ascent.IsAllowedBy(exposure.Value, audience)
             ? Result.Success()
             : Result.Failure(AscentErrors.NotFound(ascent.Id));
     }

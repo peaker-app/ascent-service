@@ -6,4 +6,5 @@ public sealed record AscentPhotoResponse(
     int Width,
     int Height,
     short Position,
-    DateTime UploadedAtUtc);
+    DateTime UploadedAtUtc,
+    string ModerationStatus);

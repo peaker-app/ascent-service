@@ -1,3 +1,4 @@
+using AscentService.Domain.Ascents;
 using AscentService.Domain.Ascents.Events;
 using Common.Application.Abstractions;
 using Common.Contracts.Ascents;
@@ -21,7 +22,8 @@ internal sealed class AscentUpdatedDomainEventHandler(IPublishEndpoint publishEn
                 UserId = domainEvent.UserId,
                 PeakId = domainEvent.PeakId,
                 AscentDate = domainEvent.AscentDate,
-                Visibility = domainEvent.Visibility
+                Visibility = domainEvent.Visibility,
+                ModerationStatus = domainEvent.ModerationStatus ?? nameof(ModerationStatus.Visible)
             },
             cancellationToken);
 }

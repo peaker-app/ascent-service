@@ -22,7 +22,7 @@ public sealed class GetAscentSummariesQueryHandlerTests
 
     public GetAscentSummariesQueryHandlerTests()
     {
-        _profileDirectory.IsProfilePublicAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
+        _profileDirectory.GetExposureAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Result.Success(OwnerProfileExposure.Public));
         GivenRelationships(new Dictionary<Guid, OwnerRelationship>());
         _handler = new GetAscentSummariesQueryHandler(
             _ascentReader,
@@ -102,8 +102,8 @@ public sealed class GetAscentSummariesQueryHandlerTests
     {
         AscentFeedSummaryRow[] rows = [Row(AscentFactory.OwnerId, AscentVisibility.Public)];
         GivenRows(rows);
-        _profileDirectory.IsProfilePublicAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(false));
+        _profileDirectory.GetExposureAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(OwnerProfileExposure.Private));
 
         Result<IReadOnlyList<AscentFeedSummaryResponse>> result = await Handle(Ids(rows), AscentFactory.OtherUserId);
 

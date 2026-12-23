@@ -45,6 +45,14 @@ namespace AscentService.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Visible")
+                        .HasColumnName("moderation_status");
+
                     b.Property<string>("RouteNotes")
                         .HasColumnType("text")
                         .HasColumnName("route_notes");
@@ -262,6 +270,14 @@ namespace AscentService.Infrastructure.Migrations
                             b1.Property<int>("Height")
                                 .HasColumnType("integer")
                                 .HasColumnName("height");
+
+                            b1.Property<string>("ModerationStatus")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasDefaultValue("Visible")
+                                .HasColumnName("moderation_status");
 
                             b1.Property<short>("Position")
                                 .HasColumnType("smallint")

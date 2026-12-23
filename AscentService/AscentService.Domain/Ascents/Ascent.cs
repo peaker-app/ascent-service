@@ -42,6 +42,10 @@ public sealed class Ascent : AggregateRoot
 
     public AscentVisibility Visibility { get; private set; }
 
+    public ModerationStatus ModerationStatus { get; private set; }
+
+    public bool IsHidden => ModerationStatus is ModerationStatus.Hidden;
+
     public IReadOnlyCollection<AscentPhoto> Photos => [.. _photos.OrderBy(photo => photo.Position)];
 
     public bool HasRoomForPhotos => _photos.Count < MaxPhotos;
@@ -65,7 +69,8 @@ public sealed class Ascent : AggregateRoot
             ascent.Peak.AltitudeMeters,
             ascent.AscentDate,
             ascent.Visibility.ToString(),
-            RegisteredAtUtc: null));
+            RegisteredAtUtc: null,
+            ascent.ModerationStatus.ToString()));
 
         return ascent;
     }
@@ -80,10 +85,18 @@ public sealed class Ascent : AggregateRoot
         }
 
         Apply(details);
-        Raise(new AscentUpdatedDomainEvent(Id, UserId, Peak.PeakId, AscentDate, Visibility.ToString()));
+        RaiseUpdated();
 
         return Result.Success();
     }
+
+    public void Hide() => Moderate(ModerationStatus.Hidden);
+
+    public void Restore() => Moderate(ModerationStatus.Visible);
+
+    public Result HidePhoto(Guid photoId) => ModeratePhoto(photoId, ModerationStatus.Hidden);
+
+    public Result RestorePhoto(Guid photoId) => ModeratePhoto(photoId, ModerationStatus.Visible);
 
     public Result<AscentPhoto> AddPhoto(PhotoUpload upload, DateTime uploadedAtUtc)
     {
@@ -133,7 +146,8 @@ public sealed class Ascent : AggregateRoot
         Peak.AltitudeMeters,
         AscentDate,
         Visibility.ToString(),
-        CreatedAtUtc));
+        CreatedAtUtc,
+        ModerationStatus.ToString()));
 
     public void MarkDeleted()
     {
@@ -148,12 +162,16 @@ public sealed class Ascent : AggregateRoot
     public bool IsOwnedBy(Guid userId) => UserId == userId;
 
     public bool IsPrivateFor(Guid? requesterId) =>
-        Visibility is AscentVisibility.Private && requesterId != UserId;
+        (Visibility is AscentVisibility.Private || IsHidden) && requesterId != UserId;
 
-    public bool IsVisibleTo(AscentAudience audience) => AscentVisibilities.IsVisibleTo(Visibility, audience);
+    public bool IsVisibleTo(AscentAudience audience) =>
+        (audience is AscentAudience.Owner || !IsHidden) && AscentVisibilities.IsVisibleTo(Visibility, audience);
 
-    public bool RequiresPublicProfileFor(AscentAudience audience) =>
-        AscentVisibilities.RequiresPublicProfile(Visibility, audience);
+    public bool RequiresOwnerProfileFor(AscentAudience audience) =>
+        AscentVisibilities.RequiresOwnerProfile(Visibility, audience);
+
+    public bool IsAllowedBy(OwnerProfileExposure exposure, AscentAudience audience) =>
+        AscentVisibilities.IsAllowedBy(exposure, Visibility, audience);
 
     private static Result Validate(AscentDetails details, DateOnly today)
     {
@@ -185,6 +203,35 @@ public sealed class Ascent : AggregateRoot
         Conditions = details.Conditions;
         Visibility = details.Visibility;
     }
+
+    private void Moderate(ModerationStatus status)
+    {
+        if (ModerationStatus == status)
+        {
+            return;
+        }
+
+        ModerationStatus = status;
+        RaiseUpdated();
+    }
+
+    private Result ModeratePhoto(Guid photoId, ModerationStatus status)
+    {
+        AscentPhoto? photo = _photos.Find(candidate => candidate.Id == photoId);
+
+        if (photo is null)
+        {
+            return Result.Failure(AscentErrors.PhotoNotFound(photoId));
+        }
+
+        photo.Moderate(status);
+
+        return Result.Success();
+    }
+
+    private void RaiseUpdated() =>
+        Raise(new AscentUpdatedDomainEvent(
+            Id, UserId, Peak.PeakId, AscentDate, Visibility.ToString(), ModerationStatus.ToString()));
 
     private void Reindex()
     {

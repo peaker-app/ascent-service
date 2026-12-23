@@ -45,7 +45,7 @@ public sealed class GetAscentByIdQueryHandlerTests
 
         await ReadAs(ascent, AscentFactory.OwnerId);
 
-        await _profileDirectory.DidNotReceive().IsProfilePublicAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _profileDirectory.DidNotReceive().GetExposureAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _relationshipDirectory.DidNotReceive()
             .GetAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -104,7 +104,7 @@ public sealed class GetAscentByIdQueryHandlerTests
         Result<AscentResponse> result = await ReadAs(ascent, null);
 
         result.Error.Should().Be(AscentErrors.NotFound(ascent.Id));
-        await _profileDirectory.DidNotReceive().IsProfilePublicAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _profileDirectory.DidNotReceive().GetExposureAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _relationshipDirectory.DidNotReceive()
             .GetAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -134,8 +134,7 @@ public sealed class GetAscentByIdQueryHandlerTests
     [Theory]
     [InlineData(AscentVisibility.Public)]
     [InlineData(AscentVisibility.FollowersOnly)]
-    public async Task Handle_WhenAFollowerReadsAnAscentOfAPrivateProfile_ReturnsItWithoutAskingForTheProfile(
-        AscentVisibility visibility)
+    public async Task Handle_WhenAFollowerReadsAnAscentOfAPrivateProfile_ReturnsIt(AscentVisibility visibility)
     {
         Ascent ascent = GivenAnExistingAscent(visibility);
         GivenTheOwnerProfileIs(isPublic: false);
@@ -144,7 +143,45 @@ public sealed class GetAscentByIdQueryHandlerTests
         Result<AscentResponse> result = await ReadAs(ascent, AscentFactory.OtherUserId);
 
         result.Value.Id.Should().Be(ascent.Id);
-        await _profileDirectory.DidNotReceive().IsProfilePublicAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(AscentVisibility.Public)]
+    [InlineData(AscentVisibility.FollowersOnly)]
+    public async Task Handle_WhenTheOwnerProfileIsHidden_ReturnsNotFoundEvenToAFollower(AscentVisibility visibility)
+    {
+        Ascent ascent = GivenAnExistingAscent(visibility);
+        _profileDirectory.GetExposureAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(OwnerProfileExposure.NotVisible));
+        GivenTheRelationshipIs(new OwnerRelationship(Follows: true, Blocked: false));
+
+        Result<AscentResponse> result = await ReadAs(ascent, AscentFactory.OtherUserId);
+
+        result.Error.Should().Be(AscentErrors.NotFound(ascent.Id));
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheAscentIsHidden_ReturnsNotFoundToAFollower()
+    {
+        Ascent ascent = GivenAnExistingAscent(AscentVisibility.Public);
+        ascent.Hide();
+        GivenTheOwnerProfileIs(isPublic: true);
+        GivenTheRelationshipIs(new OwnerRelationship(Follows: true, Blocked: false));
+
+        Result<AscentResponse> result = await ReadAs(ascent, AscentFactory.OtherUserId);
+
+        result.Error.Should().Be(AscentErrors.NotFound(ascent.Id));
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheOwnerReadsTheirHiddenAscent_ReturnsItMarked()
+    {
+        Ascent ascent = GivenAnExistingAscent(AscentVisibility.Public);
+        ascent.Hide();
+
+        Result<AscentResponse> result = await ReadAs(ascent, AscentFactory.OwnerId);
+
+        result.Value.ModerationStatus.Should().Be("Hidden");
     }
 
     [Fact]
@@ -186,8 +223,8 @@ public sealed class GetAscentByIdQueryHandlerTests
     public async Task Handle_WhenTheProfileDirectoryIsDown_HidesTheAscent()
     {
         Ascent ascent = GivenAnExistingAscent();
-        _profileDirectory.IsProfilePublicAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<bool>(AscentErrors.ProfileDirectoryUnavailable));
+        _profileDirectory.GetExposureAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<OwnerProfileExposure>(AscentErrors.ProfileDirectoryUnavailable));
 
         Result<AscentResponse> result = await ReadAs(ascent, null);
 
@@ -206,8 +243,8 @@ public sealed class GetAscentByIdQueryHandlerTests
     }
 
     private void GivenTheOwnerProfileIs(bool isPublic) =>
-        _profileDirectory.IsProfilePublicAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(isPublic));
+        _profileDirectory.GetExposureAsync(AscentFactory.OwnerId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(isPublic ? OwnerProfileExposure.Public : OwnerProfileExposure.Private));
 
     private void GivenTheRelationshipIs(OwnerRelationship relationship) =>
         _relationshipDirectory.GetAsync(Arg.Any<Guid>(), AscentFactory.OwnerId, Arg.Any<CancellationToken>())

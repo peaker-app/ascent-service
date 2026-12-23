@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
@@ -15,7 +16,7 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
         Guid userId,
         PageRequest page,
         CancellationToken cancellationToken) =>
-        PaginateAsync(context.Ascents.Where(ascent => ascent.UserId == userId), page, cancellationToken);
+        PaginateAsync(context.Ascents.Where(ascent => ascent.UserId == userId), OwnerRow, page, cancellationToken);
 
     public Task<PagedResult<AscentSummaryRow>> ListVisibleByUserAsync(
         UserAscentsFilter filter,
@@ -23,7 +24,10 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
         CancellationToken cancellationToken) =>
         PaginateAsync(
             context.Ascents.Where(ascent =>
-                ascent.UserId == filter.UserId && filter.Visibilities.Contains(ascent.Visibility)),
+                ascent.UserId == filter.UserId
+                && filter.Visibilities.Contains(ascent.Visibility)
+                && ascent.ModerationStatus == ModerationStatus.Visible),
+            VisitorRow,
             page,
             cancellationToken);
 
@@ -41,9 +45,11 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
                 ascent.AscentDate,
                 ascent.Visibility,
                 ascent.Photos
+                    .Where(photo => photo.ModerationStatus == ModerationStatus.Visible)
                     .OrderBy(photo => photo.Position)
                     .Select(photo => photo.CloudinaryPublicId)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                ascent.ModerationStatus))
             .ToListAsync(cancellationToken);
 
     public async Task<PagedResult<MostClimbedPeakResponse>> ListMostClimbedPeaksAsync(
@@ -69,6 +75,7 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
     private IQueryable<MostClimbedPeakRow> CountPublicAscentsPerPeak() =>
         context.Ascents.AsNoTracking()
             .Where(ascent => ascent.Visibility == AscentVisibility.Public
+                && ascent.ModerationStatus == ModerationStatus.Visible
                 && !context.DeletedUsers.Any(deletedUser => deletedUser.Id == ascent.UserId))
             .GroupBy(ascent => ascent.Peak.PeakId)
             .Select(group => new MostClimbedPeakRow
@@ -79,8 +86,33 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
                 AscentCount = group.Count()
             });
 
+    private static readonly Expression<Func<Ascent, AscentSummaryRow>> OwnerRow = ascent => new AscentSummaryRow(
+        ascent.Id,
+        ascent.Peak.PeakId,
+        ascent.Peak.Name,
+        ascent.Peak.AltitudeMeters,
+        ascent.AscentDate,
+        ascent.Visibility,
+        ascent.Photos.OrderBy(photo => photo.Position).Select(photo => photo.CloudinaryPublicId).FirstOrDefault(),
+        ascent.ModerationStatus);
+
+    private static readonly Expression<Func<Ascent, AscentSummaryRow>> VisitorRow = ascent => new AscentSummaryRow(
+        ascent.Id,
+        ascent.Peak.PeakId,
+        ascent.Peak.Name,
+        ascent.Peak.AltitudeMeters,
+        ascent.AscentDate,
+        ascent.Visibility,
+        ascent.Photos
+            .Where(photo => photo.ModerationStatus == ModerationStatus.Visible)
+            .OrderBy(photo => photo.Position)
+            .Select(photo => photo.CloudinaryPublicId)
+            .FirstOrDefault(),
+        ascent.ModerationStatus);
+
     private static async Task<PagedResult<AscentSummaryRow>> PaginateAsync(
         IQueryable<Ascent> source,
+        Expression<Func<Ascent, AscentSummaryRow>> projection,
         PageRequest page,
         CancellationToken cancellationToken)
     {
@@ -93,17 +125,7 @@ internal sealed class AscentReader(AscentDbContext context) : IAscentReader
         List<AscentSummaryRow> items = await ordered
             .Skip(page.Skip)
             .Take(page.Size)
-            .Select(ascent => new AscentSummaryRow(
-                ascent.Id,
-                ascent.Peak.PeakId,
-                ascent.Peak.Name,
-                ascent.Peak.AltitudeMeters,
-                ascent.AscentDate,
-                ascent.Visibility,
-                ascent.Photos
-                    .OrderBy(photo => photo.Position)
-                    .Select(photo => photo.CloudinaryPublicId)
-                    .FirstOrDefault()))
+            .Select(projection)
             .ToListAsync(cancellationToken);
 
         return new PagedResult<AscentSummaryRow>(items, page.Page, page.Size, totalCount);

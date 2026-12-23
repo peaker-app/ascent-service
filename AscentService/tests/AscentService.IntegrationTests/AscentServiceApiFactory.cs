@@ -176,6 +176,55 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
         await publishEndpoint.Publish(message);
     }
 
+    public async Task PublishAsync<TMessage>(TMessage message)
+        where TMessage : class
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
+
+        await publishEndpoint.Publish(message);
+    }
+
+    public async Task<ModerationStatus?> ReadModerationStatusAsync(Guid ascentId, Guid? photoId = null)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        Ascent? ascent = await context.Ascents.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == ascentId);
+
+        return photoId is null
+            ? ascent?.ModerationStatus
+            : ascent?.Photos.FirstOrDefault(photo => photo.Id == photoId)?.ModerationStatus;
+    }
+
+    public async Task<bool> WaitForModerationStatusAsync(ModerationStatus expected, Guid ascentId, Guid? photoId = null)
+    {
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            if (await ReadModerationStatusAsync(ascentId, photoId) == expected)
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        return false;
+    }
+
+    public async Task<IReadOnlyList<string>> ReadUpdatedOutboxContentsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        string ascentIdText = ascentId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(message => message.Type.Contains("AscentUpdatedDomainEvent") && message.Content.Contains(ascentIdText))
+            .OrderBy(message => message.OccurredAtUtc)
+            .Select(message => message.Content)
+            .ToListAsync();
+    }
+
     public async Task<IReadOnlyList<string>> ReadPhotoPublicIdsAsync(Guid ascentId)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
