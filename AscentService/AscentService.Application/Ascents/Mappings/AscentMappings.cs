@@ -24,7 +24,8 @@ internal static class AscentMappings
         row.PeakAltitudeMeters,
         row.AscentDate,
         row.Visibility.ToString(),
-        SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer));
+        SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer),
+        row.ModerationStatus.ToString());
 
     public static AscentFeedSummaryResponse ToResponse(this AscentFeedSummaryRow row, IPhotoUrlSigner signer) => new(
         row.Id,
@@ -36,7 +37,10 @@ internal static class AscentMappings
         row.Visibility.ToString(),
         SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer));
 
-    public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer) => new(
+    public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer) =>
+        ascent.ToResponse(signer, AscentAudience.Owner);
+
+    public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer, AscentAudience audience) => new(
         ascent.Id,
         ascent.UserId,
         ascent.Peak.PeakId,
@@ -47,7 +51,10 @@ internal static class AscentMappings
         ascent.RouteNotes,
         ascent.Conditions.ToResponse(),
         ascent.Visibility.ToString(),
-        [.. ascent.Photos.Select(photo => photo.ToResponse(signer, ascent.Visibility))]);
+        [.. ascent.Photos
+            .Where(photo => audience is AscentAudience.Owner || !photo.IsHidden)
+            .Select(photo => photo.ToResponse(signer, ascent.Visibility))],
+        ascent.ModerationStatus.ToString());
 
     public static AscentPhotoResponse ToResponse(
         this AscentPhoto photo,
@@ -58,7 +65,8 @@ internal static class AscentMappings
         photo.Width,
         photo.Height,
         photo.Position,
-        photo.UploadedAtUtc);
+        photo.UploadedAtUtc,
+        photo.ModerationStatus.ToString());
 
     private static AscentConditionsResponse ToResponse(this AscentConditions conditions) => new(
         conditions.Snow?.ToString(),

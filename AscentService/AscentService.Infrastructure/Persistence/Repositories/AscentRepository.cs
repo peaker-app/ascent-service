@@ -8,6 +8,9 @@ internal sealed class AscentRepository(AscentDbContext context) : IAscentReposit
     public Task<Ascent?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Ascents.FirstOrDefaultAsync(ascent => ascent.Id == id, cancellationToken);
 
+    public Task<Ascent?> GetByPhotoIdAsync(Guid photoId, CancellationToken cancellationToken) =>
+        context.Ascents.FirstOrDefaultAsync(ascent => ascent.Photos.Any(photo => photo.Id == photoId), cancellationToken);
+
     public Task<Ascent?> GetByClientAscentIdAsync(
         Guid userId,
         Guid clientAscentId,

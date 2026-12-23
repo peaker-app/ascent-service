@@ -201,18 +201,19 @@ public sealed class AscentTests
 
     [Theory]
     [InlineData(AscentVisibility.Public, AscentAudience.Stranger, true)]
-    [InlineData(AscentVisibility.Public, AscentAudience.Follower, false)]
+    [InlineData(AscentVisibility.Public, AscentAudience.Follower, true)]
     [InlineData(AscentVisibility.Public, AscentAudience.Owner, false)]
     [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Stranger, false)]
-    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Follower, false)]
-    public void RequiresPublicProfileFor_OnlyAPublicAscentSeenByAStranger(
+    [InlineData(AscentVisibility.FollowersOnly, AscentAudience.Follower, true)]
+    [InlineData(AscentVisibility.Private, AscentAudience.Follower, false)]
+    public void RequiresOwnerProfileFor_WhenTheOwnerProfileCanStillChangeTheAnswer(
         AscentVisibility visibility,
         AscentAudience audience,
         bool expected)
     {
         Ascent ascent = AscentMother.Registered(AscentMother.Details(visibility: visibility));
 
-        ascent.RequiresPublicProfileFor(audience).Should().Be(expected);
+        ascent.RequiresOwnerProfileFor(audience).Should().Be(expected);
     }
 
     [Theory]

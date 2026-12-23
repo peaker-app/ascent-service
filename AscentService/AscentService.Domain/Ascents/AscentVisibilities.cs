@@ -22,6 +22,18 @@ public static class AscentVisibilities
         _ => false
     };
 
-    public static bool RequiresPublicProfile(AscentVisibility visibility, AscentAudience audience) =>
-        audience is AscentAudience.Stranger && visibility is AscentVisibility.Public;
+    public static bool RequiresOwnerProfile(AscentVisibility visibility, AscentAudience audience) => audience switch
+    {
+        AscentAudience.Follower => visibility is not AscentVisibility.Private,
+        AscentAudience.Stranger => visibility is AscentVisibility.Public,
+        _ => false
+    };
+
+    public static bool IsAllowedBy(OwnerProfileExposure exposure, AscentVisibility visibility, AscentAudience audience) =>
+        exposure switch
+        {
+            OwnerProfileExposure.Public => true,
+            OwnerProfileExposure.Private => !(audience is AscentAudience.Stranger && visibility is AscentVisibility.Public),
+            _ => false
+        };
 }

@@ -11,6 +11,7 @@ public sealed record AscentResponse(
     string? RouteNotes,
     AscentConditionsResponse Conditions,
     string Visibility,
-    IReadOnlyList<AscentPhotoResponse> Photos);
+    IReadOnlyList<AscentPhotoResponse> Photos,
+    string ModerationStatus);
 
 public sealed record AscentConditionsResponse(string? Snow, string? Wind, string? Trail);

@@ -7,4 +7,5 @@ public sealed record AscentSummaryResponse(
     int PeakAltitudeMeters,
     DateOnly AscentDate,
     string Visibility,
-    string? ThumbnailUrl);
+    string? ThumbnailUrl,
+    string ModerationStatus);

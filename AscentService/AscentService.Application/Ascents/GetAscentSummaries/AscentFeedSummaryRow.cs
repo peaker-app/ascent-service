@@ -10,4 +10,5 @@ public sealed record AscentFeedSummaryRow(
     int PeakAltitudeMeters,
     DateOnly AscentDate,
     AscentVisibility Visibility,
-    string? ThumbnailPublicId);
+    string? ThumbnailPublicId,
+    ModerationStatus ModerationStatus = ModerationStatus.Visible);

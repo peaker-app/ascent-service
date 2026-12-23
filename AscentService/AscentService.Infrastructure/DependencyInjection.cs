@@ -40,7 +40,10 @@ public static class DependencyInjection
             bus.AddTemporaryConsumer<FollowAcceptedConsumer>();
             bus.AddConsumer<UserDeletedConsumer>();
             bus.AddConsumer<UserEmailConfirmedConsumer>();
+            bus.AddConsumer<ContentHiddenConsumer>();
+            bus.AddConsumer<ContentRestoredConsumer>();
         }));
+        services.AddScoped<ModerationApplier>();
         services.AddDomainEventHandlers();
 
         return services;

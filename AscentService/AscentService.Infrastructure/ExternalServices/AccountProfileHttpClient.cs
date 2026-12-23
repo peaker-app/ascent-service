@@ -12,9 +12,9 @@ namespace AscentService.Infrastructure.ExternalServices;
 internal sealed class AccountProfileHttpClient(HttpClient httpClient, ILogger<AccountProfileHttpClient> logger)
     : IProfileDirectory
 {
-    private const string PublicVisibility = "Public";
+    private const string PrivateVisibility = "Private";
 
-    public async Task<Result<bool>> IsProfilePublicAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<Result<OwnerProfileExposure>> GetExposureAsync(Guid userId, CancellationToken cancellationToken)
     {
         Uri route = new(string.Create(CultureInfo.InvariantCulture, $"api/profiles/{userId}"), UriKind.Relative);
 
@@ -25,27 +25,30 @@ internal sealed class AccountProfileHttpClient(HttpClient httpClient, ILogger<Ac
             return response.StatusCode switch
             {
                 HttpStatusCode.OK => await ReadVisibilityAsync(response, cancellationToken),
-                HttpStatusCode.NotFound => Result.Success(false),
-                _ => Result.Failure<bool>(AscentErrors.ProfileDirectoryUnavailable)
+                HttpStatusCode.NotFound => Result.Success(OwnerProfileExposure.NotVisible),
+                _ => Result.Failure<OwnerProfileExposure>(AscentErrors.ProfileDirectoryUnavailable)
             };
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
             logger.LogWarning(exception, "The profile directory could not resolve {UserId}", userId);
 
-            return Result.Failure<bool>(AscentErrors.ProfileDirectoryUnavailable);
+            return Result.Failure<OwnerProfileExposure>(AscentErrors.ProfileDirectoryUnavailable);
         }
     }
 
-    private static async Task<Result<bool>> ReadVisibilityAsync(
+    private static async Task<Result<OwnerProfileExposure>> ReadVisibilityAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         ProfileVisibilityResource? profile =
             await response.Content.ReadFromJsonAsync<ProfileVisibilityResource>(cancellationToken);
 
-        return profile is null
-            ? Result.Failure<bool>(AscentErrors.ProfileDirectoryUnavailable)
-            : Result.Success(profile.Visibility is null or PublicVisibility);
+        if (profile is null)
+        {
+            return Result.Failure<OwnerProfileExposure>(AscentErrors.ProfileDirectoryUnavailable);
+        }
+
+        return profile.Visibility is PrivateVisibility ? OwnerProfileExposure.Private : OwnerProfileExposure.Public;
     }
 }
