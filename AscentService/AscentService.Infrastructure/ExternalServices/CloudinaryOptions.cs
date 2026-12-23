@@ -17,6 +17,9 @@ public sealed class CloudinaryOptions
 
     public string AuthTokenKey { get; init; } = string.Empty;
 
+    public bool HasValidAuthTokenKey =>
+        AuthTokenKey.Length == 0 || (AuthTokenKey.Length % 2 == 0 && AuthTokenKey.All(char.IsAsciiHexDigit));
+
     [Required]
     public string Folder { get; init; } = "peaker/dev/ascents";
 }
