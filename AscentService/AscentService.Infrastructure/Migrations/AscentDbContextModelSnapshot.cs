@@ -255,6 +255,27 @@ namespace AscentService.Infrastructure.Migrations
                                 .HasForeignKey("AscentId");
                         });
 
+                    b.OwnsMany("AscentService.Domain.Ascents.AscentCompanion", "TaggedCompanions", b1 =>
+                        {
+                            b1.Property<Guid>("ascent_id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ascent_id");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("user_id");
+
+                            b1.HasKey("ascent_id", "UserId");
+
+                            b1.HasIndex("UserId", "ascent_id")
+                                .HasDatabaseName("ix_ascent_companions_user");
+
+                            b1.ToTable("ascent_companions", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ascent_id");
+                        });
+
                     b.OwnsMany("AscentService.Domain.Ascents.AscentPhoto", "Photos", b1 =>
                         {
                             b1.Property<Guid>("Id")
@@ -317,6 +338,8 @@ namespace AscentService.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Photos");
+
+                    b.Navigation("TaggedCompanions");
                 });
 #pragma warning restore 612, 618
         }

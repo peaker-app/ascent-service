@@ -11,8 +11,8 @@ namespace AscentService.Application.Ascents.ListUserAscents;
 
 internal sealed class ListUserAscentsQueryHandler(
     IAscentReader ascentReader,
-    AudienceResolver audienceResolver,
-    IProfileDirectory profileDirectory,
+    ProfileListing profileListing,
+    CompanionAccess companionAccess,
     IPhotoUrlSigner photoUrlSigner)
     : IQueryHandler<ListUserAscentsQuery, PagedResult<AscentSummaryResponse>>
 {
@@ -27,40 +27,17 @@ internal sealed class ListUserAscentsQueryHandler(
             return Result.Failure<PagedResult<AscentSummaryResponse>>(page.Error);
         }
 
-        AscentAudience audience =
-            await audienceResolver.ResolveAsync(query.TargetUserId, query.RequesterId, cancellationToken);
-        Result access = await EnsureListableAsync(query.TargetUserId, audience, cancellationToken);
+        Result<AscentAudience> audience =
+            await profileListing.AudienceAsync(query.TargetUserId, query.RequesterId, cancellationToken);
 
-        if (access.IsFailure)
+        if (audience.IsFailure)
         {
-            return Result.Failure<PagedResult<AscentSummaryResponse>>(access.Error);
+            return Result.Failure<PagedResult<AscentSummaryResponse>>(audience.Error);
         }
 
-        UserAscentsFilter filter = new(query.TargetUserId, AscentVisibilities.ListedFor(audience));
+        UserAscentsFilter filter = new(query.TargetUserId, AscentVisibilities.ListedFor(audience.Value));
 
         return await ListAsync(filter, query.Page, cancellationToken);
-    }
-
-    private async Task<Result> EnsureListableAsync(
-        Guid targetUserId,
-        AscentAudience audience,
-        CancellationToken cancellationToken)
-    {
-        if (audience is AscentAudience.Blocked)
-        {
-            return Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
-        }
-
-        if (audience is AscentAudience.Owner)
-        {
-            return Result.Success();
-        }
-
-        Result<OwnerProfileExposure> exposure = await profileDirectory.GetExposureAsync(targetUserId, cancellationToken);
-
-        return exposure.IsSuccess && AscentVisibilities.IsAllowedBy(exposure.Value, AscentVisibility.Public, audience)
-            ? Result.Success()
-            : Result.Failure(AscentErrors.ProfileNotVisible(targetUserId));
     }
 
     private async Task<Result<PagedResult<AscentSummaryResponse>>> ListAsync(
@@ -69,7 +46,9 @@ internal sealed class ListUserAscentsQueryHandler(
         CancellationToken cancellationToken)
     {
         PagedResult<AscentSummaryRow> rows = await ascentReader.ListVisibleByUserAsync(filter, page, cancellationToken);
+        IReadOnlySet<Guid> companions = await companionAccess.VisibleAsync(
+            filter.UserId, [.. rows.Items.SelectMany(row => row.Companions)], cancellationToken);
 
-        return rows.ToResponse(photoUrlSigner);
+        return rows.ToResponse(photoUrlSigner, companions);
     }
 }

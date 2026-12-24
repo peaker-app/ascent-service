@@ -22,6 +22,11 @@ public interface IAscentReader
         IReadOnlyCollection<Guid> ascentIds,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<AscentFeedSummaryRow>> ListTaggedSummariesAsync(
+        Guid companionId,
+        int limit,
+        CancellationToken cancellationToken);
+
     Task<PagedResult<MostClimbedPeakResponse>> ListMostClimbedPeaksAsync(
         PageRequest page,
         CancellationToken cancellationToken);

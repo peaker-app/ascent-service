@@ -9,10 +9,12 @@ public sealed class Ascent : AggregateRoot
     public const int MaxPhotos = 3;
     public const int MaxCompanionsLength = 500;
     public const int MaxRouteNotesLength = 2000;
+    public const int MaxCompanions = 10;
 
     private static readonly DateOnly MinimumAscentDate = new(1900, 1, 1);
 
     private readonly List<AscentPhoto> _photos = [];
+    private readonly List<AscentCompanion> _companions = [];
 
     private Ascent()
     {
@@ -24,6 +26,7 @@ public sealed class Ascent : AggregateRoot
         Peak = draft.Peak;
         ClientAscentId = draft.ClientAscentId;
         Apply(draft.Details);
+        ReplaceCompanions(draft.CompanionIds ?? []);
     }
 
     public Guid UserId { get; private set; }
@@ -50,9 +53,25 @@ public sealed class Ascent : AggregateRoot
 
     public bool HasRoomForPhotos => _photos.Count < MaxPhotos;
 
+    public IReadOnlyCollection<AscentCompanion> TaggedCompanions => _companions;
+
+    public IReadOnlyList<Guid> CompanionIds => [.. _companions.Select(companion => companion.UserId)];
+
+    public static Result CheckCompanions(int count, AscentVisibility visibility)
+    {
+        if (count > MaxCompanions)
+        {
+            return Result.Failure(AscentErrors.TooManyCompanions);
+        }
+
+        return count > 0 && visibility is AscentVisibility.Private
+            ? Result.Failure(AscentErrors.CompanionsRequirePublicAudience)
+            : Result.Success();
+    }
+
     public static Result<Ascent> Create(AscentDraft draft, DateOnly today)
     {
-        Result validation = Validate(draft.Details, today);
+        Result validation = ValidateWithCompanions(draft.Details, today, draft.CompanionIds?.Count ?? 0);
 
         if (validation.IsFailure)
         {
@@ -70,14 +89,16 @@ public sealed class Ascent : AggregateRoot
             ascent.AscentDate,
             ascent.Visibility.ToString(),
             RegisteredAtUtc: null,
-            ascent.ModerationStatus.ToString()));
+            ascent.ModerationStatus.ToString(),
+            ascent.CompanionIds));
 
         return ascent;
     }
 
-    public Result Amend(AscentDetails details, DateOnly today)
+    public Result Amend(AscentDetails details, DateOnly today, IReadOnlyCollection<Guid>? companionIds = null)
     {
-        Result validation = Validate(details, today);
+        IReadOnlyCollection<Guid> companions = companionIds ?? CompanionIds;
+        Result validation = ValidateWithCompanions(details, today, companions.Count);
 
         if (validation.IsFailure)
         {
@@ -85,9 +106,24 @@ public sealed class Ascent : AggregateRoot
         }
 
         Apply(details);
+        ReplaceCompanions(companions);
         RaiseUpdated();
 
         return Result.Success();
+    }
+
+    public bool IsCompanion(Guid? userId) =>
+        userId is Guid candidate && _companions.Exists(companion => companion.UserId == candidate);
+
+    public AscentAudience WithCompanionAccess(AscentAudience audience, Guid? requesterId) =>
+        audience is AscentAudience.Stranger && IsCompanion(requesterId) ? AscentAudience.Follower : audience;
+
+    public void RemoveCompanion(Guid userId)
+    {
+        if (_companions.RemoveAll(companion => companion.UserId == userId) > 0)
+        {
+            RaiseUpdated();
+        }
     }
 
     public void Hide() => Moderate(ModerationStatus.Hidden);
@@ -147,7 +183,8 @@ public sealed class Ascent : AggregateRoot
         AscentDate,
         Visibility.ToString(),
         CreatedAtUtc,
-        ModerationStatus.ToString()));
+        ModerationStatus.ToString(),
+        CompanionIds));
 
     public void MarkDeleted()
     {
@@ -172,6 +209,13 @@ public sealed class Ascent : AggregateRoot
 
     public bool IsAllowedBy(OwnerProfileExposure exposure, AscentAudience audience) =>
         AscentVisibilities.IsAllowedBy(exposure, Visibility, audience);
+
+    private static Result ValidateWithCompanions(AscentDetails details, DateOnly today, int companionCount)
+    {
+        Result validation = Validate(details, today);
+
+        return validation.IsFailure ? validation : CheckCompanions(companionCount, details.Visibility);
+    }
 
     private static Result Validate(AscentDetails details, DateOnly today)
     {
@@ -204,6 +248,15 @@ public sealed class Ascent : AggregateRoot
         Visibility = details.Visibility;
     }
 
+    private void ReplaceCompanions(IReadOnlyCollection<Guid> userIds)
+    {
+        HashSet<Guid> wanted = [.. userIds.Where(userId => userId != UserId)];
+
+        _companions.RemoveAll(companion => !wanted.Contains(companion.UserId));
+        wanted.ExceptWith(_companions.Select(companion => companion.UserId));
+        _companions.AddRange(wanted.Select(AscentCompanion.Of));
+    }
+
     private void Moderate(ModerationStatus status)
     {
         if (ModerationStatus == status)
@@ -231,7 +284,7 @@ public sealed class Ascent : AggregateRoot
 
     private void RaiseUpdated() =>
         Raise(new AscentUpdatedDomainEvent(
-            Id, UserId, Peak.PeakId, AscentDate, Visibility.ToString(), ModerationStatus.ToString()));
+            Id, UserId, Peak.PeakId, AscentDate, Visibility.ToString(), ModerationStatus.ToString(), CompanionIds));
 
     private void Reindex()
     {

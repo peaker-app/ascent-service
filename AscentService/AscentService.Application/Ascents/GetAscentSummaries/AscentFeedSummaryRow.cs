@@ -11,4 +11,8 @@ public sealed record AscentFeedSummaryRow(
     DateOnly AscentDate,
     AscentVisibility Visibility,
     string? ThumbnailPublicId,
-    ModerationStatus ModerationStatus = ModerationStatus.Visible);
+    ModerationStatus ModerationStatus = ModerationStatus.Visible,
+    IReadOnlyList<Guid>? CompanionIds = null)
+{
+    public IReadOnlyList<Guid> Companions => CompanionIds ?? [];
+}

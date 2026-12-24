@@ -29,6 +29,11 @@ internal sealed class AscentRepository(AscentDbContext context) : IAscentReposit
             .Where(ascent => ascent.UserId == userId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Ascent>> GetTaggingAsync(Guid companionId, CancellationToken cancellationToken) =>
+        await context.Ascents
+            .Where(ascent => ascent.TaggedCompanions.Any(companion => companion.UserId == companionId))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Ascent>> GetBatchAfterAsync(
         Guid? lastId,
         int size,

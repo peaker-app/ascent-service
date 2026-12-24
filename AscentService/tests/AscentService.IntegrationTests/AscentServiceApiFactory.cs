@@ -257,6 +257,37 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
         return ascent.Id;
     }
 
+    public async Task<Guid> InsertTaggedAscentDirectlyAsync(Guid userId, AscentVisibility visibility, params Guid[] companions)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        AscentDraft draft = new(
+            userId,
+            PeakCatalog.Register("Aneto", 3404),
+            new AscentDetails(new DateOnly(2026, 7, 1), null, null, AscentConditions.Unreported, visibility),
+            null,
+            companions);
+
+        Ascent ascent = Ascent.Create(draft, new DateOnly(2026, 12, 31)).Value;
+        context.Ascents.Add(ascent);
+        await context.SaveChangesAsync();
+
+        return ascent.Id;
+    }
+
+    public async Task<IReadOnlyList<Guid>> ReadCompanionIdsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        return await context.Ascents
+            .AsNoTracking()
+            .Where(ascent => ascent.Id == ascentId)
+            .SelectMany(ascent => ascent.TaggedCompanions.Select(companion => companion.UserId))
+            .ToListAsync();
+    }
+
     public async Task BackdateAscentAsync(Guid ascentId, DateTime createdAtUtc)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();

@@ -30,8 +30,8 @@ public sealed class ListUserAscentsQueryHandlerTests
 
         _handler = new ListUserAscentsQueryHandler(
             _ascentReader,
-            new AudienceResolver(_relationshipDirectory),
-            _profileDirectory,
+            new ProfileListing(new AudienceResolver(_relationshipDirectory), _profileDirectory),
+            new CompanionAccess(_relationshipDirectory, Substitute.For<IConfirmedUserDirectory>(), Substitute.For<IDeletedUserDirectory>()),
             AscentFactory.PhotoUrlSigner());
     }
 

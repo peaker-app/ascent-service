@@ -26,8 +26,7 @@ public sealed class GetAscentSummariesQueryHandlerTests
         GivenRelationships(new Dictionary<Guid, OwnerRelationship>());
         _handler = new GetAscentSummariesQueryHandler(
             _ascentReader,
-            new AudienceResolver(_relationshipDirectory),
-            _profileDirectory,
+            new SummaryVisibility(new AudienceResolver(_relationshipDirectory), _profileDirectory),
             AscentFactory.PhotoUrlSigner());
     }
 
