@@ -18,6 +18,14 @@ public static class AscentErrors
         "Ascent.RouteNotesTooLong",
         $"Las notas de vía admiten como máximo {Ascent.MaxRouteNotesLength} caracteres.");
 
+    public static readonly Error TooManyCompanions = Error.Validation(
+        "Ascent.TooManyCompanions",
+        $"Una ascensión admite como máximo {Ascent.MaxCompanions} compañeros etiquetados.");
+
+    public static readonly Error CompanionsRequirePublicAudience = Error.Validation(
+        "Ascent.CompanionsRequirePublicAudience",
+        "Una ascensión privada no admite compañeros etiquetados.");
+
     public static readonly Error PhotoLimitReached = Error.Conflict(
         "Ascent.PhotoLimitReached",
         $"Una ascensión admite como máximo {Ascent.MaxPhotos} fotos.");

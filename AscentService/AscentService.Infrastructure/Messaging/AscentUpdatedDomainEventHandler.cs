@@ -23,7 +23,8 @@ internal sealed class AscentUpdatedDomainEventHandler(IPublishEndpoint publishEn
                 PeakId = domainEvent.PeakId,
                 AscentDate = domainEvent.AscentDate,
                 Visibility = domainEvent.Visibility,
-                ModerationStatus = domainEvent.ModerationStatus ?? nameof(ModerationStatus.Visible)
+                ModerationStatus = domainEvent.ModerationStatus ?? nameof(ModerationStatus.Visible),
+                CompanionIds = domainEvent.CompanionIds ?? []
             },
             cancellationToken);
 }

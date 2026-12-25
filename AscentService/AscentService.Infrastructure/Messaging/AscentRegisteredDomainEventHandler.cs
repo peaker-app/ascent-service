@@ -26,7 +26,8 @@ internal sealed class AscentRegisteredDomainEventHandler(IPublishEndpoint publis
                 AscentDate = domainEvent.AscentDate,
                 Visibility = domainEvent.Visibility,
                 ModerationStatus = domainEvent.ModerationStatus ?? nameof(ModerationStatus.Visible),
-                RegisteredAtUtc = domainEvent.RegisteredAtUtc
+                RegisteredAtUtc = domainEvent.RegisteredAtUtc,
+                CompanionIds = domainEvent.CompanionIds ?? []
             },
             cancellationToken);
 }

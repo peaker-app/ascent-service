@@ -11,4 +11,5 @@ public sealed record AscentRegisteredDomainEvent(
     DateOnly AscentDate,
     string Visibility,
     DateTime? RegisteredAtUtc,
-    string ModerationStatus = "Visible") : IDomainEvent;
+    string ModerationStatus = "Visible",
+    IReadOnlyList<Guid>? CompanionIds = null) : IDomainEvent;

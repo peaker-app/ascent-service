@@ -13,7 +13,8 @@ public sealed record RegisterAscentRequest(
     WindCondition? Wind,
     TrailCondition? Trail,
     AscentVisibility? Visibility,
-    Guid? ClientAscentId = null)
+    Guid? ClientAscentId = null,
+    IReadOnlyList<Guid>? CompanionIds = null)
 {
     public RegisterAscentCommand ToCommand(Guid userId) => new(
         userId,
@@ -25,5 +26,6 @@ public sealed record RegisterAscentRequest(
         Visibility ?? AscentVisibility.Public)
     {
         ClientAscentId = ClientAscentId,
+        CompanionIds = CompanionIds ?? [],
     };
 }

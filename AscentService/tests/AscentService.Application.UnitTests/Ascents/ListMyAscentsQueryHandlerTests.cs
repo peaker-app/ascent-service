@@ -1,3 +1,4 @@
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.UnitTests.TestData;
@@ -20,7 +21,13 @@ public sealed class ListMyAscentsQueryHandlerTests
         _ascentReader.ListByUserAsync(Arg.Any<Guid>(), Arg.Any<PageRequest>(), Arg.Any<CancellationToken>())
             .Returns(new PagedResult<AscentSummaryRow>([], 1, 20, 0));
 
-        _handler = new ListMyAscentsQueryHandler(_ascentReader, AscentFactory.PhotoUrlSigner());
+        _handler = new ListMyAscentsQueryHandler(
+            _ascentReader,
+            new CompanionAccess(
+                Substitute.For<IRelationshipDirectory>(),
+                Substitute.For<IConfirmedUserDirectory>(),
+                Substitute.For<IDeletedUserDirectory>()),
+            AscentFactory.PhotoUrlSigner());
     }
 
     [Fact]

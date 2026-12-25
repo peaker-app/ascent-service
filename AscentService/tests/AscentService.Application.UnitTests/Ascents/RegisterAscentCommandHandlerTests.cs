@@ -1,3 +1,4 @@
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.RegisterAscent;
 using AscentService.Application.UnitTests.TestData;
@@ -21,6 +22,8 @@ public sealed class RegisterAscentCommandHandlerTests
     private readonly IDeletedUserDirectory _deletedUserDirectory =
         Substitute.For<IDeletedUserDirectory>();
 
+    private readonly IRelationshipDirectory _relationshipDirectory = Substitute.For<IRelationshipDirectory>();
+
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDateTimeProvider _dateTimeProvider = Substitute.For<IDateTimeProvider>();
 
@@ -36,6 +39,7 @@ public sealed class RegisterAscentCommandHandlerTests
             _peakCatalog,
             _confirmedUserDirectory,
             _deletedUserDirectory,
+            new CompanionAccess(_relationshipDirectory, _confirmedUserDirectory, _deletedUserDirectory),
             _unitOfWork,
             _dateTimeProvider);
     }

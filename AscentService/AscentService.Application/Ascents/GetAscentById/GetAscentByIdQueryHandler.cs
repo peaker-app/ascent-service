@@ -10,6 +10,7 @@ namespace AscentService.Application.Ascents.GetAscentById;
 internal sealed class GetAscentByIdQueryHandler(
     IAscentRepository ascentRepository,
     AudienceResolver audienceResolver,
+    CompanionAccess companionAccess,
     IProfileDirectory profileDirectory,
     IPhotoUrlSigner photoUrlSigner) : IQueryHandler<GetAscentByIdQuery, AscentResponse>
 {
@@ -24,13 +25,20 @@ internal sealed class GetAscentByIdQueryHandler(
             return Result.Failure<AscentResponse>(AscentErrors.NotFound(query.AscentId));
         }
 
-        AscentAudience audience =
-            await audienceResolver.ResolveAsync(ascent.UserId, query.RequesterId, cancellationToken);
+        AscentAudience audience = ascent.WithCompanionAccess(
+            await audienceResolver.ResolveAsync(ascent.UserId, query.RequesterId, cancellationToken),
+            query.RequesterId);
         Result access = await EnsureVisibleAsync(ascent, audience, cancellationToken);
 
-        return access.IsSuccess
-            ? ascent.ToResponse(photoUrlSigner, audience)
-            : Result.Failure<AscentResponse>(access.Error);
+        if (access.IsFailure)
+        {
+            return Result.Failure<AscentResponse>(access.Error);
+        }
+
+        IReadOnlySet<Guid> companions =
+            await companionAccess.VisibleAsync(ascent.UserId, ascent.CompanionIds, cancellationToken);
+
+        return ascent.ToResponse(photoUrlSigner, audience, companions);
     }
 
     private async Task<Result> EnsureVisibleAsync(

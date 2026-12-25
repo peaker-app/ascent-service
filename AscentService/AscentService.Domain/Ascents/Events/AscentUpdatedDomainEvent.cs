@@ -8,4 +8,5 @@ public sealed record AscentUpdatedDomainEvent(
     Guid PeakId,
     DateOnly AscentDate,
     string Visibility,
-    string ModerationStatus = "Visible") : IDomainEvent;
+    string ModerationStatus = "Visible",
+    IReadOnlyList<Guid>? CompanionIds = null) : IDomainEvent;

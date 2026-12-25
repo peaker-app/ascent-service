@@ -8,6 +8,7 @@ using AscentService.Application.Ascents.GetAscentSummaries;
 using AscentService.Application.Ascents.ListMostClimbedPeaks;
 using AscentService.Application.Ascents.ListMyAscents;
 using AscentService.Application.Ascents.RemoveAscentPhoto;
+using AscentService.Application.Ascents.RemoveMyCompanionTag;
 using Common.API.Responses;
 using Common.API.Results;
 using Common.Application.Abstractions;
@@ -120,6 +121,36 @@ public sealed class AscentsController(ISender sender, IUserContext userContext) 
             await sender.Send(request.ToQuery(userId, CurrentUserOrNull), cancellationToken);
 
         return result.ToActionResult(paged => Ok(paged.ToPagedResponse()));
+    }
+
+    [HttpGet("by-user/{userId:guid}/tagged")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PagedResponse<AscentFeedSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ListTagged(
+        Guid userId,
+        [FromQuery] ListAscentsRequest request,
+        CancellationToken cancellationToken)
+    {
+        Result<PagedResult<AscentFeedSummaryResponse>> result =
+            await sender.Send(request.ToTaggedQuery(userId, CurrentUserOrNull), cancellationToken);
+
+        return result.ToActionResult(paged => Ok(paged.ToPagedResponse()));
+    }
+
+    [HttpDelete("{id:guid}/companions/me")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveMyCompanionTag(Guid id, CancellationToken cancellationToken)
+    {
+        Result result = await sender.Send(
+            new RemoveMyCompanionTagCommand(id, userContext.UserId), cancellationToken);
+
+        return result.ToActionResult();
     }
 
     [HttpPut("{id:guid}")]

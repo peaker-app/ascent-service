@@ -11,13 +11,17 @@ internal static class AscentMappings
 {
     public static PagedResult<AscentSummaryResponse> ToResponse(
         this PagedResult<AscentSummaryRow> page,
-        IPhotoUrlSigner signer) => new(
-        [.. page.Items.Select(row => row.ToResponse(signer))],
+        IPhotoUrlSigner signer,
+        IReadOnlySet<Guid> visibleCompanions) => new(
+        [.. page.Items.Select(row => row.ToResponse(signer, visibleCompanions))],
         page.Page,
         page.Size,
         page.TotalCount);
 
-    public static AscentSummaryResponse ToResponse(this AscentSummaryRow row, IPhotoUrlSigner signer) => new(
+    public static AscentSummaryResponse ToResponse(
+        this AscentSummaryRow row,
+        IPhotoUrlSigner signer,
+        IReadOnlySet<Guid> visibleCompanions) => new(
         row.Id,
         row.PeakId,
         row.PeakName,
@@ -25,7 +29,8 @@ internal static class AscentMappings
         row.AscentDate,
         row.Visibility.ToString(),
         SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer),
-        row.ModerationStatus.ToString());
+        row.ModerationStatus.ToString(),
+        [.. row.Companions.Where(visibleCompanions.Contains)]);
 
     public static AscentFeedSummaryResponse ToResponse(this AscentFeedSummaryRow row, IPhotoUrlSigner signer) => new(
         row.Id,
@@ -38,9 +43,13 @@ internal static class AscentMappings
         SignThumbnail(row.ThumbnailPublicId, row.Visibility, signer));
 
     public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer) =>
-        ascent.ToResponse(signer, AscentAudience.Owner);
+        ascent.ToResponse(signer, AscentAudience.Owner, ascent.CompanionIds);
 
-    public static AscentResponse ToResponse(this Ascent ascent, IPhotoUrlSigner signer, AscentAudience audience) => new(
+    public static AscentResponse ToResponse(
+        this Ascent ascent,
+        IPhotoUrlSigner signer,
+        AscentAudience audience,
+        IReadOnlyCollection<Guid> visibleCompanions) => new(
         ascent.Id,
         ascent.UserId,
         ascent.Peak.PeakId,
@@ -54,7 +63,8 @@ internal static class AscentMappings
         [.. ascent.Photos
             .Where(photo => audience is AscentAudience.Owner || !photo.IsHidden)
             .Select(photo => photo.ToResponse(signer, ascent.Visibility))],
-        ascent.ModerationStatus.ToString());
+        ascent.ModerationStatus.ToString(),
+        [.. ascent.CompanionIds.Where(visibleCompanions.Contains)]);
 
     public static AscentPhotoResponse ToResponse(
         this AscentPhoto photo,

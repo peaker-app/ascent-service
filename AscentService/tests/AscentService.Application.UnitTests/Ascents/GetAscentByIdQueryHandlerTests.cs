@@ -24,6 +24,7 @@ public sealed class GetAscentByIdQueryHandlerTests
         _handler = new GetAscentByIdQueryHandler(
             _ascentRepository,
             new AudienceResolver(_relationshipDirectory),
+            new CompanionAccess(_relationshipDirectory, Substitute.For<IConfirmedUserDirectory>(), Substitute.For<IDeletedUserDirectory>()),
             _profileDirectory,
             AscentFactory.PhotoUrlSigner());
     }

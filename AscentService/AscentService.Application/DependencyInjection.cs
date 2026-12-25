@@ -19,6 +19,9 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
         services.AddScoped<AudienceResolver>();
+        services.AddScoped<CompanionAccess>();
+        services.AddScoped<SummaryVisibility>();
+        services.AddScoped<ProfileListing>();
 
         return services;
     }

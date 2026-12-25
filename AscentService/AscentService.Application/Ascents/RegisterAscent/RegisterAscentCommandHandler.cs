@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Domain.Ascents;
 using Common.Application.Abstractions;
 using Common.Application.Messaging;
@@ -11,6 +12,7 @@ internal sealed class RegisterAscentCommandHandler(
     IPeakCatalog peakCatalog,
     IConfirmedUserDirectory confirmedUserDirectory,
     IDeletedUserDirectory deletedUserDirectory,
+    CompanionAccess companionAccess,
     IUnitOfWork unitOfWork,
     IDateTimeProvider dateTimeProvider) : ICommandHandler<RegisterAscentCommand, Guid>
 {
@@ -53,6 +55,13 @@ internal sealed class RegisterAscentCommandHandler(
         RegisterAscentCommand command,
         CancellationToken cancellationToken)
     {
+        Result<IReadOnlyList<Guid>> companions = await ResolveCompanionsAsync(command, cancellationToken);
+
+        if (companions.IsFailure)
+        {
+            return Result.Failure<Guid>(companions.Error);
+        }
+
         Result<PeakSnapshot> peak = await peakCatalog.GetSnapshotAsync(command.PeakId, cancellationToken);
 
         if (peak.IsFailure)
@@ -61,7 +70,7 @@ internal sealed class RegisterAscentCommandHandler(
         }
 
         AscentDraft draft = new(
-            command.UserId, peak.Value, command.ToDetails(), command.DeduplicationKey);
+            command.UserId, peak.Value, command.ToDetails(), command.DeduplicationKey, companions.Value);
 
         Result<Ascent> ascent = Ascent.Create(draft, dateTimeProvider.Today);
 
@@ -74,5 +83,16 @@ internal sealed class RegisterAscentCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ascent.Value.Id;
+    }
+
+    private async Task<Result<IReadOnlyList<Guid>>> ResolveCompanionsAsync(
+        RegisterAscentCommand command,
+        CancellationToken cancellationToken)
+    {
+        Result requested = Ascent.CheckCompanions(command.CompanionIds.Distinct().Count(), command.Visibility);
+
+        return requested.IsFailure
+            ? Result.Failure<IReadOnlyList<Guid>>(requested.Error)
+            : await companionAccess.EligibleAsync(command.UserId, command.CompanionIds, cancellationToken);
     }
 }

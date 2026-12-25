@@ -8,4 +8,5 @@ public sealed record AscentSummaryResponse(
     DateOnly AscentDate,
     string Visibility,
     string? ThumbnailUrl,
-    string ModerationStatus);
+    string ModerationStatus,
+    IReadOnlyList<Guid> CompanionIds);

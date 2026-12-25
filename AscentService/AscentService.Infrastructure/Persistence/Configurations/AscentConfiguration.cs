@@ -24,6 +24,7 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
         ConfigurePeakSnapshot(builder);
         ConfigureConditions(builder);
         ConfigurePhotos(builder);
+        ConfigureCompanions(builder);
     }
 
     private static void ConfigureColumns(EntityTypeBuilder<Ascent> builder)
@@ -123,5 +124,24 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
         });
 
         builder.Navigation(ascent => ascent.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    private static void ConfigureCompanions(EntityTypeBuilder<Ascent> builder)
+    {
+        builder.OwnsMany(ascent => ascent.TaggedCompanions, companion =>
+        {
+            companion.ToTable("ascent_companions");
+            companion.WithOwner().HasForeignKey(AscentIdColumn);
+            companion.Property<Guid>(AscentIdColumn).HasColumnName(AscentIdColumn);
+            companion.Property(entity => entity.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            companion.HasKey(AscentIdColumn, nameof(AscentCompanion.UserId));
+
+            companion.HasIndex(nameof(AscentCompanion.UserId), AscentIdColumn)
+                .HasDatabaseName("ix_ascent_companions_user");
+        });
+
+        builder.Navigation(ascent => ascent.TaggedCompanions)
+            .HasField("_companions")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
