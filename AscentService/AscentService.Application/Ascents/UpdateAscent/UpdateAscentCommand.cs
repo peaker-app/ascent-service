@@ -12,5 +12,7 @@ public sealed record UpdateAscentCommand(
     AscentConditions Conditions,
     AscentVisibility Visibility) : ICommand
 {
+    public IReadOnlyCollection<Guid>? CompanionIds { get; init; }
+
     public AscentDetails ToDetails() => new(AscentDate, Companions, RouteNotes, Conditions, Visibility);
 }

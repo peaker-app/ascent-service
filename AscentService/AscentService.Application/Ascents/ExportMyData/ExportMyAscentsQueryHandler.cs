@@ -16,12 +16,18 @@ internal sealed class ExportMyAscentsQueryHandler(
     {
         IReadOnlyList<Ascent> ascents =
             await ascentRepository.GetByUserIdAsync(query.UserId, cancellationToken);
+        IReadOnlyList<Ascent> tagged =
+            await ascentRepository.GetTaggingAsync(query.UserId, cancellationToken);
 
         return new AscentExportResponse(
             query.UserId,
             ascents.Count,
             [.. ascents
                 .OrderByDescending(ascent => ascent.AscentDate)
-                .Select(ascent => ascent.ToResponse(photoUrlSigner))]);
+                .Select(ascent => ascent.ToResponse(photoUrlSigner))],
+            [.. tagged
+                .OrderByDescending(ascent => ascent.AscentDate)
+                .Select(ascent => new TaggedAscentExport(
+                    ascent.Id, ascent.UserId, ascent.Peak.PeakId, ascent.Peak.Name, ascent.AscentDate))]);
     }
 }

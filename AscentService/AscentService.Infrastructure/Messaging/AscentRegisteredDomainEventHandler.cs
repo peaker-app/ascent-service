@@ -1,3 +1,4 @@
+using AscentService.Domain.Ascents;
 using AscentService.Domain.Ascents.Events;
 using Common.Application.Abstractions;
 using Common.Contracts.Ascents;
@@ -23,7 +24,10 @@ internal sealed class AscentRegisteredDomainEventHandler(IPublishEndpoint publis
                 PeakName = domainEvent.PeakName,
                 PeakAltitudeM = domainEvent.PeakAltitudeMeters,
                 AscentDate = domainEvent.AscentDate,
-                Visibility = domainEvent.Visibility
+                Visibility = domainEvent.Visibility,
+                ModerationStatus = domainEvent.ModerationStatus ?? nameof(ModerationStatus.Visible),
+                RegisteredAtUtc = domainEvent.RegisteredAtUtc,
+                CompanionIds = domainEvent.CompanionIds ?? []
             },
             cancellationToken);
 }

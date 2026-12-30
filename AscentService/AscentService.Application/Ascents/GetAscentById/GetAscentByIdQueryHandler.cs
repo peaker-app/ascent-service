@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Ascents.Mappings;
 using AscentService.Domain.Ascents;
 using Common.Application.Messaging;
@@ -8,6 +9,8 @@ namespace AscentService.Application.Ascents.GetAscentById;
 
 internal sealed class GetAscentByIdQueryHandler(
     IAscentRepository ascentRepository,
+    AudienceResolver audienceResolver,
+    CompanionAccess companionAccess,
     IProfileDirectory profileDirectory,
     IPhotoUrlSigner photoUrlSigner) : IQueryHandler<GetAscentByIdQuery, AscentResponse>
 {
@@ -17,28 +20,45 @@ internal sealed class GetAscentByIdQueryHandler(
     {
         Ascent? ascent = await ascentRepository.GetByIdAsync(query.AscentId, cancellationToken);
 
-        if (ascent is null || !ascent.IsVisibleTo(query.RequesterId))
+        if (ascent is null || ascent.IsPrivateFor(query.RequesterId))
         {
             return Result.Failure<AscentResponse>(AscentErrors.NotFound(query.AscentId));
         }
 
-        if (query.RequesterId == ascent.UserId)
+        AscentAudience audience = ascent.WithCompanionAccess(
+            await audienceResolver.ResolveAsync(ascent.UserId, query.RequesterId, cancellationToken),
+            query.RequesterId);
+        Result access = await EnsureVisibleAsync(ascent, audience, cancellationToken);
+
+        if (access.IsFailure)
         {
-            return ascent.ToResponse(photoUrlSigner);
+            return Result.Failure<AscentResponse>(access.Error);
         }
 
-        Result ownerIsReachable = await EnsureOwnerProfileIsPublicAsync(ascent, cancellationToken);
+        IReadOnlySet<Guid> companions =
+            await companionAccess.VisibleAsync(ascent.UserId, ascent.CompanionIds, cancellationToken);
 
-        return ownerIsReachable.IsSuccess
-            ? ascent.ToResponse(photoUrlSigner)
-            : Result.Failure<AscentResponse>(ownerIsReachable.Error);
+        return ascent.ToResponse(photoUrlSigner, audience, companions);
     }
 
-    private async Task<Result> EnsureOwnerProfileIsPublicAsync(Ascent ascent, CancellationToken cancellationToken)
+    private async Task<Result> EnsureVisibleAsync(
+        Ascent ascent,
+        AscentAudience audience,
+        CancellationToken cancellationToken)
     {
-        Result<bool> profileIsPublic = await profileDirectory.IsProfilePublicAsync(ascent.UserId, cancellationToken);
+        if (!ascent.IsVisibleTo(audience))
+        {
+            return Result.Failure(AscentErrors.NotFound(ascent.Id));
+        }
 
-        return profileIsPublic.IsSuccess && profileIsPublic.Value
+        if (!ascent.RequiresOwnerProfileFor(audience))
+        {
+            return Result.Success();
+        }
+
+        Result<OwnerProfileExposure> exposure = await profileDirectory.GetExposureAsync(ascent.UserId, cancellationToken);
+
+        return exposure.IsSuccess && ascent.IsAllowedBy(exposure.Value, audience)
             ? Result.Success()
             : Result.Failure(AscentErrors.NotFound(ascent.Id));
     }

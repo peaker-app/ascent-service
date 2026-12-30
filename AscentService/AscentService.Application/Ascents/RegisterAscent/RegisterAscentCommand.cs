@@ -14,6 +14,8 @@ public sealed record RegisterAscentCommand(
 {
     public Guid? ClientAscentId { get; init; }
 
+    public IReadOnlyCollection<Guid> CompanionIds { get; init; } = [];
+
     public AscentDetails ToDetails() => new(AscentDate, Companions, RouteNotes, Conditions, Visibility);
 
     public Guid? DeduplicationKey => ClientAscentId is { } key && key != Guid.Empty ? key : null;

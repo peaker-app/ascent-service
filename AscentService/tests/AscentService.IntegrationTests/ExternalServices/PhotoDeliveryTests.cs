@@ -11,10 +11,18 @@ public sealed class PhotoDeliveryTests
         PhotoDelivery.Sanitizing().ToString().Should().Contain("strip_profile");
 
     [Fact]
-    public void Sanitizing_StripsTheExifBlock() =>
-        PhotoDelivery.Sanitizing().ToString().Should().Contain("strip_exif");
+    public void Sanitizing_UsesOnlyFlagsCloudinaryAccepts() =>
+        PhotoDelivery.Sanitizing().ToString().Should().NotContain("strip_exif");
 
     [Fact]
     public void StoredFormat_ForcesARecodeSoTheStoredBytesAreNeverTheUploadedOnes() =>
         PhotoDelivery.StoredFormat.Should().Be("webp");
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("00112233445566778899aabbccddeeff", true)]
+    [InlineData("not-a-hex-key", false)]
+    [InlineData("abc", false)]
+    public void CloudinaryOptions_AcceptOnlyAnEmptyOrHexAuthTokenKey(string key, bool expected) =>
+        new CloudinaryOptions { AuthTokenKey = key }.HasValidAuthTokenKey.Should().Be(expected);
 }

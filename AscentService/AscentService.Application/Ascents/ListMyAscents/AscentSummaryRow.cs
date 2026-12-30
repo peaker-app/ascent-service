@@ -9,4 +9,9 @@ public sealed record AscentSummaryRow(
     int PeakAltitudeMeters,
     DateOnly AscentDate,
     AscentVisibility Visibility,
-    string? ThumbnailPublicId);
+    string? ThumbnailPublicId,
+    ModerationStatus ModerationStatus = ModerationStatus.Visible,
+    IReadOnlyList<Guid>? CompanionIds = null)
+{
+    public IReadOnlyList<Guid> Companions => CompanionIds ?? [];
+}

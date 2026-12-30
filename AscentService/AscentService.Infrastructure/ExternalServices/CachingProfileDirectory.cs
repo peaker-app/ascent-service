@@ -1,5 +1,6 @@
 using System.Globalization;
 using AscentService.Application.Abstractions;
+using AscentService.Domain.Ascents;
 using Common.Domain.Results;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -9,14 +10,14 @@ public sealed class CachingProfileDirectory(IProfileDirectory inner, IMemoryCach
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
-    public async Task<Result<bool>> IsProfilePublicAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<Result<OwnerProfileExposure>> GetExposureAsync(Guid userId, CancellationToken cancellationToken)
     {
-        if (cache.TryGetValue(KeyFor(userId), out bool cached))
+        if (cache.TryGetValue(KeyFor(userId), out OwnerProfileExposure cached))
         {
             return cached;
         }
 
-        Result<bool> visibility = await inner.IsProfilePublicAsync(userId, cancellationToken);
+        Result<OwnerProfileExposure> visibility = await inner.GetExposureAsync(userId, cancellationToken);
 
         if (visibility.IsSuccess)
         {

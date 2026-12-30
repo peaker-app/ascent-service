@@ -11,6 +11,7 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
     private const int VisibilityLength = 20;
     private const string AscentIdColumn = "ascent_id";
     private const string RowVersionProperty = "RowVersion";
+    private const string ModerationStatusColumn = "moderation_status";
 
     public override void Configure(EntityTypeBuilder<Ascent> builder)
     {
@@ -23,6 +24,7 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
         ConfigurePeakSnapshot(builder);
         ConfigureConditions(builder);
         ConfigurePhotos(builder);
+        ConfigureCompanions(builder);
     }
 
     private static void ConfigureColumns(EntityTypeBuilder<Ascent> builder)
@@ -47,6 +49,13 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
             .HasMaxLength(VisibilityLength)
             .HasConversion<string>()
             .HasDefaultValue(AscentVisibility.Public)
+            .IsRequired();
+
+        builder.Property(ascent => ascent.ModerationStatus)
+            .HasColumnName(ModerationStatusColumn)
+            .HasMaxLength(VisibilityLength)
+            .HasConversion<string>()
+            .HasDefaultValue(ModerationStatus.Visible)
             .IsRequired();
     }
 
@@ -103,11 +112,36 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
             photo.Property(entity => entity.Height).HasColumnName("height").IsRequired();
             photo.Property(entity => entity.Position).HasColumnName("position").IsRequired();
             photo.Property(entity => entity.UploadedAtUtc).HasColumnName("uploaded_at_utc").IsRequired();
+            photo.Property(entity => entity.ModerationStatus)
+                .HasColumnName(ModerationStatusColumn)
+                .HasMaxLength(VisibilityLength)
+                .HasConversion<string>()
+                .HasDefaultValue(ModerationStatus.Visible)
+                .IsRequired();
 
             photo.HasIndex(AscentIdColumn, nameof(AscentPhoto.Position))
                 .IsUnique().HasDatabaseName("ux_ascent_photo_position");
         });
 
         builder.Navigation(ascent => ascent.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    private static void ConfigureCompanions(EntityTypeBuilder<Ascent> builder)
+    {
+        builder.OwnsMany(ascent => ascent.TaggedCompanions, companion =>
+        {
+            companion.ToTable("ascent_companions");
+            companion.WithOwner().HasForeignKey(AscentIdColumn);
+            companion.Property<Guid>(AscentIdColumn).HasColumnName(AscentIdColumn);
+            companion.Property(entity => entity.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            companion.HasKey(AscentIdColumn, nameof(AscentCompanion.UserId));
+
+            companion.HasIndex(nameof(AscentCompanion.UserId), AscentIdColumn)
+                .HasDatabaseName("ix_ascent_companions_user");
+        });
+
+        builder.Navigation(ascent => ascent.TaggedCompanions)
+            .HasField("_companions")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

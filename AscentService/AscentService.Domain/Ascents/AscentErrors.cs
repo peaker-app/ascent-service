@@ -18,6 +18,14 @@ public static class AscentErrors
         "Ascent.RouteNotesTooLong",
         $"Las notas de vía admiten como máximo {Ascent.MaxRouteNotesLength} caracteres.");
 
+    public static readonly Error TooManyCompanions = Error.Validation(
+        "Ascent.TooManyCompanions",
+        $"Una ascensión admite como máximo {Ascent.MaxCompanions} compañeros etiquetados.");
+
+    public static readonly Error CompanionsRequirePublicAudience = Error.Validation(
+        "Ascent.CompanionsRequirePublicAudience",
+        "Una ascensión privada no admite compañeros etiquetados.");
+
     public static readonly Error PhotoLimitReached = Error.Conflict(
         "Ascent.PhotoLimitReached",
         $"Una ascensión admite como máximo {Ascent.MaxPhotos} fotos.");
@@ -48,6 +56,14 @@ public static class AscentErrors
     public static readonly Error ProfileDirectoryUnavailable = Error.Unavailable(
         "Ascent.ProfileDirectoryUnavailable",
         "El servicio de perfiles no está disponible. Inténtalo de nuevo en unos instantes.");
+
+    public static readonly Error RelationshipDirectoryUnavailable = Error.Unavailable(
+        "Ascent.RelationshipDirectoryUnavailable",
+        "El servicio social no está disponible. Inténtalo de nuevo en unos instantes.");
+
+    public static readonly Error SummaryTooManyIds = Error.Validation(
+        "Ascent.SummaryTooManyIds",
+        "Se pueden pedir como mucho 100 ascensiones a la vez.");
 
     public static Error NotFound(Guid ascentId) =>
         Error.NotFound("Ascent.NotFound", $"No existe la ascensión {ascentId}.");

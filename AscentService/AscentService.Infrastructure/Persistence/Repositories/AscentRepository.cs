@@ -8,6 +8,9 @@ internal sealed class AscentRepository(AscentDbContext context) : IAscentReposit
     public Task<Ascent?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Ascents.FirstOrDefaultAsync(ascent => ascent.Id == id, cancellationToken);
 
+    public Task<Ascent?> GetByPhotoIdAsync(Guid photoId, CancellationToken cancellationToken) =>
+        context.Ascents.FirstOrDefaultAsync(ascent => ascent.Photos.Any(photo => photo.Id == photoId), cancellationToken);
+
     public Task<Ascent?> GetByClientAscentIdAsync(
         Guid userId,
         Guid clientAscentId,
@@ -24,6 +27,21 @@ internal sealed class AscentRepository(AscentDbContext context) : IAscentReposit
     public async Task<IReadOnlyList<Ascent>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
         await context.Ascents
             .Where(ascent => ascent.UserId == userId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Ascent>> GetTaggingAsync(Guid companionId, CancellationToken cancellationToken) =>
+        await context.Ascents
+            .Where(ascent => ascent.TaggedCompanions.Any(companion => companion.UserId == companionId))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Ascent>> GetBatchAfterAsync(
+        Guid? lastId,
+        int size,
+        CancellationToken cancellationToken) =>
+        await context.Ascents
+            .Where(ascent => lastId == null || ascent.Id > lastId)
+            .OrderBy(ascent => ascent.Id)
+            .Take(size)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlySet<string>> GetKnownPhotoPublicIdsAsync(

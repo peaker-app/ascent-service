@@ -11,7 +11,8 @@ public sealed record UpdateAscentRequest(
     SnowCondition? Snow,
     WindCondition? Wind,
     TrailCondition? Trail,
-    [property: JsonRequired] AscentVisibility Visibility)
+    [property: JsonRequired] AscentVisibility Visibility,
+    IReadOnlyList<Guid>? CompanionIds = null)
 {
     public UpdateAscentCommand ToCommand(Guid ascentId, Guid userId) => new(
         ascentId,
@@ -20,5 +21,8 @@ public sealed record UpdateAscentRequest(
         Companions,
         RouteNotes,
         new AscentConditions(Snow, Wind, Trail),
-        Visibility);
+        Visibility)
+    {
+        CompanionIds = CompanionIds,
+    };
 }

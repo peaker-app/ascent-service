@@ -1,3 +1,5 @@
+using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Ascents.UpdateAscent;
 using AscentService.Application.UnitTests.TestData;
 using AscentService.Domain.Ascents;
@@ -12,6 +14,9 @@ namespace AscentService.Application.UnitTests.Ascents;
 public sealed class UpdateAscentCommandHandlerTests
 {
     private readonly IAscentRepository _ascentRepository = Substitute.For<IAscentRepository>();
+    private readonly IRelationshipDirectory _relationshipDirectory = Substitute.For<IRelationshipDirectory>();
+    private readonly IConfirmedUserDirectory _confirmedUserDirectory = Substitute.For<IConfirmedUserDirectory>();
+    private readonly IDeletedUserDirectory _deletedUserDirectory = Substitute.For<IDeletedUserDirectory>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDateTimeProvider _dateTimeProvider = Substitute.For<IDateTimeProvider>();
 
@@ -20,7 +25,11 @@ public sealed class UpdateAscentCommandHandlerTests
     public UpdateAscentCommandHandlerTests()
     {
         _dateTimeProvider.Today.Returns(AscentFactory.Today);
-        _handler = new UpdateAscentCommandHandler(_ascentRepository, _unitOfWork, _dateTimeProvider);
+        _handler = new UpdateAscentCommandHandler(
+            _ascentRepository,
+            new CompanionAccess(_relationshipDirectory, _confirmedUserDirectory, _deletedUserDirectory),
+            _unitOfWork,
+            _dateTimeProvider);
     }
 
     [Fact]

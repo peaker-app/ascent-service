@@ -28,8 +28,14 @@ public sealed class AscentPhoto
 
     public DateTime UploadedAtUtc { get; private set; }
 
+    public ModerationStatus ModerationStatus { get; private set; }
+
+    public bool IsHidden => ModerationStatus is ModerationStatus.Hidden;
+
     internal static AscentPhoto Create(PhotoUpload upload, short position, DateTime uploadedAtUtc) =>
         new(Guid.CreateVersion7(), upload, position, uploadedAtUtc);
 
     internal void MoveTo(short position) => Position = position;
+
+    internal void Moderate(ModerationStatus status) => ModerationStatus = status;
 }

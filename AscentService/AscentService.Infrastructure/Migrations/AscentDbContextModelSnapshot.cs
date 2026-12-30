@@ -45,6 +45,14 @@ namespace AscentService.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Visible")
+                        .HasColumnName("moderation_status");
+
                     b.Property<string>("RouteNotes")
                         .HasColumnType("text")
                         .HasColumnName("route_notes");
@@ -247,6 +255,27 @@ namespace AscentService.Infrastructure.Migrations
                                 .HasForeignKey("AscentId");
                         });
 
+                    b.OwnsMany("AscentService.Domain.Ascents.AscentCompanion", "TaggedCompanions", b1 =>
+                        {
+                            b1.Property<Guid>("ascent_id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ascent_id");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("user_id");
+
+                            b1.HasKey("ascent_id", "UserId");
+
+                            b1.HasIndex("UserId", "ascent_id")
+                                .HasDatabaseName("ix_ascent_companions_user");
+
+                            b1.ToTable("ascent_companions", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ascent_id");
+                        });
+
                     b.OwnsMany("AscentService.Domain.Ascents.AscentPhoto", "Photos", b1 =>
                         {
                             b1.Property<Guid>("Id")
@@ -262,6 +291,14 @@ namespace AscentService.Infrastructure.Migrations
                             b1.Property<int>("Height")
                                 .HasColumnType("integer")
                                 .HasColumnName("height");
+
+                            b1.Property<string>("ModerationStatus")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasDefaultValue("Visible")
+                                .HasColumnName("moderation_status");
 
                             b1.Property<short>("Position")
                                 .HasColumnType("smallint")
@@ -301,6 +338,8 @@ namespace AscentService.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Photos");
+
+                    b.Navigation("TaggedCompanions");
                 });
 #pragma warning restore 612, 618
         }

@@ -11,8 +11,10 @@ using AscentService.IntegrationTests.Fakes;
 using Common.Application.Abstractions;
 using Common.Contracts.Peaks;
 using Common.Contracts.Profiles;
+using Common.Contracts.Social;
 using Common.Contracts.Users;
 using Common.Domain.Results;
+using Common.Infrastructure.Persistence.Outbox;
 using MassTransit;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -48,6 +50,8 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
     internal FakePeakCatalog PeakCatalog { get; } = new();
 
     internal FakeProfileDirectory ProfileDirectory { get; } = new();
+
+    internal FakeRelationshipDirectory RelationshipDirectory { get; } = new();
 
     internal FakePhotoStorage PhotoStorage { get; } = new();
 
@@ -156,12 +160,69 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
         await publishEndpoint.Publish(message);
     }
 
+    public async Task PublishFollowAcceptedAsync(FollowAccepted message)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
+
+        await publishEndpoint.Publish(message);
+    }
+
     public async Task PublishUserDeletedAsync(UserDeleted message)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
 
         await publishEndpoint.Publish(message);
+    }
+
+    public async Task PublishAsync<TMessage>(TMessage message)
+        where TMessage : class
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        IPublishEndpoint publishEndpoint = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
+
+        await publishEndpoint.Publish(message);
+    }
+
+    public async Task<ModerationStatus?> ReadModerationStatusAsync(Guid ascentId, Guid? photoId = null)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        Ascent? ascent = await context.Ascents.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == ascentId);
+
+        return photoId is null
+            ? ascent?.ModerationStatus
+            : ascent?.Photos.FirstOrDefault(photo => photo.Id == photoId)?.ModerationStatus;
+    }
+
+    public async Task<bool> WaitForModerationStatusAsync(ModerationStatus expected, Guid ascentId, Guid? photoId = null)
+    {
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            if (await ReadModerationStatusAsync(ascentId, photoId) == expected)
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        return false;
+    }
+
+    public async Task<IReadOnlyList<string>> ReadUpdatedOutboxContentsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        string ascentIdText = ascentId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(message => message.Type.Contains("AscentUpdatedDomainEvent") && message.Content.Contains(ascentIdText))
+            .OrderBy(message => message.OccurredAtUtc)
+            .Select(message => message.Content)
+            .ToListAsync();
     }
 
     public async Task<IReadOnlyList<string>> ReadPhotoPublicIdsAsync(Guid ascentId)
@@ -194,6 +255,60 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
         await context.SaveChangesAsync();
 
         return ascent.Id;
+    }
+
+    public async Task<Guid> InsertTaggedAscentDirectlyAsync(Guid userId, AscentVisibility visibility, params Guid[] companions)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        AscentDraft draft = new(
+            userId,
+            PeakCatalog.Register("Aneto", 3404),
+            new AscentDetails(new DateOnly(2026, 7, 1), null, null, AscentConditions.Unreported, visibility),
+            null,
+            companions);
+
+        Ascent ascent = Ascent.Create(draft, new DateOnly(2026, 12, 31)).Value;
+        context.Ascents.Add(ascent);
+        await context.SaveChangesAsync();
+
+        return ascent.Id;
+    }
+
+    public async Task<IReadOnlyList<Guid>> ReadCompanionIdsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        return await context.Ascents
+            .AsNoTracking()
+            .Where(ascent => ascent.Id == ascentId)
+            .SelectMany(ascent => ascent.TaggedCompanions.Select(companion => companion.UserId))
+            .ToListAsync();
+    }
+
+    public async Task BackdateAscentAsync(Guid ascentId, DateTime createdAtUtc)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+
+        await context.Database.ExecuteSqlAsync(
+            $"UPDATE ascents SET created_at_utc = {createdAtUtc} WHERE id = {ascentId}");
+    }
+
+    public async Task<IReadOnlyList<string>> ReadRegisteredOutboxContentsAsync(Guid ascentId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AscentDbContext context = scope.ServiceProvider.GetRequiredService<AscentDbContext>();
+        string ascentIdText = ascentId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(message => message.Type.Contains("AscentRegisteredDomainEvent") && message.Content.Contains(ascentIdText))
+            .OrderBy(message => message.OccurredAtUtc)
+            .Select(message => message.Content)
+            .ToListAsync();
     }
 
     internal async Task<DeletedUserSweepResponse> SweepDeletedUsersAsync()
@@ -334,6 +449,10 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             services.AddScoped<IProfileDirectory>(provider => new CachingProfileDirectory(
                 ProfileDirectory, provider.GetRequiredService<IMemoryCache>()));
 
+            services.RemoveAll<IRelationshipDirectory>();
+            services.AddScoped<IRelationshipDirectory>(provider => new CachingRelationshipDirectory(
+                RelationshipDirectory, provider.GetRequiredService<IMemoryCache>()));
+
             services.RemoveAll<IPhotoStorage>();
             services.AddSingleton<IPhotoStorage>(PhotoStorage);
 
@@ -384,6 +503,7 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             ["Jwt:Audiences:0"] = TestTokenSigning.Audience,
             ["PeakCatalog:BaseAddress"] = "http://peak-service.test/",
             ["ProfileDirectory:BaseAddress"] = "http://account-service.test/",
+            ["RelationshipDirectory:BaseAddress"] = "http://social-service.test/",
             ["Cloudinary:CloudName"] = "test",
             ["Cloudinary:ApiKey"] = "test",
             ["Cloudinary:ApiSecret"] = "test",

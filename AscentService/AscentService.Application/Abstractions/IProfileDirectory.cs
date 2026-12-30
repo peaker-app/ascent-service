@@ -1,8 +1,9 @@
+using AscentService.Domain.Ascents;
 using Common.Domain.Results;
 
 namespace AscentService.Application.Abstractions;
 
 public interface IProfileDirectory
 {
-    Task<Result<bool>> IsProfilePublicAsync(Guid userId, CancellationToken cancellationToken);
+    Task<Result<OwnerProfileExposure>> GetExposureAsync(Guid userId, CancellationToken cancellationToken);
 }

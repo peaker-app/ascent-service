@@ -1,4 +1,5 @@
 using AscentService.Application.Abstractions;
+using AscentService.Application.Ascents.Access;
 using AscentService.Application.Ascents.Mappings;
 using Common.Application.Messaging;
 using Common.Application.Pagination;
@@ -6,7 +7,10 @@ using Common.Domain.Results;
 
 namespace AscentService.Application.Ascents.ListMyAscents;
 
-internal sealed class ListMyAscentsQueryHandler(IAscentReader ascentReader, IPhotoUrlSigner photoUrlSigner)
+internal sealed class ListMyAscentsQueryHandler(
+    IAscentReader ascentReader,
+    CompanionAccess companionAccess,
+    IPhotoUrlSigner photoUrlSigner)
     : IQueryHandler<ListMyAscentsQuery, PagedResult<AscentSummaryResponse>>
 {
     public async Task<Result<PagedResult<AscentSummaryResponse>>> Handle(
@@ -23,6 +27,9 @@ internal sealed class ListMyAscentsQueryHandler(IAscentReader ascentReader, IPho
         PagedResult<AscentSummaryRow> page =
             await ascentReader.ListByUserAsync(query.UserId, query.Page, cancellationToken);
 
-        return page.ToResponse(photoUrlSigner);
+        IReadOnlySet<Guid> companions = await companionAccess.VisibleAsync(
+            query.UserId, [.. page.Items.SelectMany(row => row.Companions)], cancellationToken);
+
+        return page.ToResponse(photoUrlSigner, companions);
     }
 }

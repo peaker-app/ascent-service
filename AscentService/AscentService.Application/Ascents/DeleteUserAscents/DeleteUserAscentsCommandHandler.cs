@@ -19,6 +19,7 @@ internal sealed class DeleteUserAscentsCommandHandler(
         await MarkUserDeletedAsync(command.UserId, cancellationToken);
         await RemoveConfirmationAsync(command.UserId, cancellationToken);
         await RemoveAscentsAsync(command.UserId, cancellationToken);
+        await RemoveTagsAsync(command.UserId, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -53,6 +54,16 @@ internal sealed class DeleteUserAscentsCommandHandler(
         {
             ascent.MarkDeleted();
             ascentRepository.Remove(ascent);
+        }
+    }
+
+    private async Task RemoveTagsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Ascent> tagged = await ascentRepository.GetTaggingAsync(userId, cancellationToken);
+
+        foreach (Ascent ascent in tagged)
+        {
+            ascent.RemoveCompanion(userId);
         }
     }
 }
