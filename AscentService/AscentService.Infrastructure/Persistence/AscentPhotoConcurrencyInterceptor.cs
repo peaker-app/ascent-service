@@ -13,6 +13,8 @@ public sealed class AscentPhotoConcurrencyInterceptor : SaveChangesInterceptor
     private const string PositionIndex = "ux_ascent_photo_position";
     private const string UniqueViolation = "23505";
 
+    public const string ClientAscentIdIndex = "ux_ascents_user_client_id";
+
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
@@ -28,7 +30,7 @@ public sealed class AscentPhotoConcurrencyInterceptor : SaveChangesInterceptor
 
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
     {
-        TranslatePositionClash(eventData);
+        TranslateUniqueClash(eventData);
         base.SaveChangesFailed(eventData);
     }
 
@@ -36,15 +38,15 @@ public sealed class AscentPhotoConcurrencyInterceptor : SaveChangesInterceptor
         DbContextErrorEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        TranslatePositionClash(eventData);
+        TranslateUniqueClash(eventData);
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
 
-    private static void TranslatePositionClash(DbContextErrorEventData eventData)
+    private static void TranslateUniqueClash(DbContextErrorEventData eventData)
     {
         if (eventData.Exception is DbUpdateException { InnerException: PostgresException postgres }
             && postgres.SqlState is UniqueViolation
-            && string.Equals(postgres.ConstraintName, PositionIndex, StringComparison.Ordinal))
+            && postgres.ConstraintName is PositionIndex or ClientAscentIdIndex)
         {
             throw new ConcurrencyConflictException(eventData.Exception);
         }

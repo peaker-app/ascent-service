@@ -16,7 +16,7 @@ internal sealed class SweepDeletedUsersCommandHandler(
         CancellationToken cancellationToken)
     {
         IReadOnlyCollection<Guid> userIds =
-            await deletedUserRepository.ListUserIdsAsync(command.MaxUsers, cancellationToken);
+            await deletedUserRepository.ListUserIdsWithAscentsAsync(command.MaxUsers, cancellationToken);
 
         int removed = 0;
 

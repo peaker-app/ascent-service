@@ -4,9 +4,11 @@ using AscentService.Application.Ascents.RegisterAscent;
 using AscentService.Application.UnitTests.TestData;
 using AscentService.Domain.Ascents;
 using Common.Application.Abstractions;
+using Common.Application.Exceptions;
 using Common.Domain.Results;
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace AscentService.Application.UnitTests.Ascents;
@@ -271,6 +273,35 @@ public sealed class RegisterAscentCommandHandlerTests
         await _ascentRepository.DidNotReceive().GetByClientAscentIdAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _ascentRepository.Received(1).Add(Arg.Is<Ascent>(ascent => ascent!.ClientAscentId == null));
+    }
+
+    [Fact]
+    public async Task Handle_WhenAnotherRequestWinsTheSameKey_ReturnsTheWinner()
+    {
+        GivenTheCatalogResolves(AscentFactory.Aneto);
+        Guid clientAscentId = Guid.CreateVersion7();
+        Ascent winner = AscentFactory.Registered(clientAscentId: clientAscentId);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync<ConcurrencyConflictException>();
+        _ascentRepository
+            .GetByClientAscentIdAsync(AscentFactory.OwnerId, clientAscentId, Arg.Any<CancellationToken>())
+            .Returns(null, winner);
+
+        Result<Guid> result = await _handler.Handle(
+            AscentFactory.RegisterCommand(clientAscentId: clientAscentId), CancellationToken.None);
+
+        result.Value.Should().Be(winner.Id);
+    }
+
+    [Fact]
+    public async Task Handle_WithAConflictUnrelatedToTheKey_LetsItThrough()
+    {
+        GivenTheCatalogResolves(AscentFactory.Aneto);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync<ConcurrencyConflictException>();
+
+        Func<Task> register = () => _handler.Handle(
+            AscentFactory.RegisterCommand(clientAscentId: Guid.CreateVersion7()), CancellationToken.None);
+
+        await register.Should().ThrowAsync<ConcurrencyConflictException>();
     }
 
     private Ascent GivenTheKeyWasAlreadyUsed(Guid clientAscentId)

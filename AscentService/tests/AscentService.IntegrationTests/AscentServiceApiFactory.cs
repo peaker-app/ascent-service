@@ -311,12 +311,12 @@ public sealed class AscentServiceApiFactory : WebApplicationFactory<Program>, IA
             .ToListAsync();
     }
 
-    internal async Task<DeletedUserSweepResponse> SweepDeletedUsersAsync()
+    internal async Task<DeletedUserSweepResponse> SweepDeletedUsersAsync(int maxUsers = 100)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-        Result<DeletedUserSweepResponse> result = await sender.Send(new SweepDeletedUsersCommand(100));
+        Result<DeletedUserSweepResponse> result = await sender.Send(new SweepDeletedUsersCommand(maxUsers));
 
         return result.Value;
     }
