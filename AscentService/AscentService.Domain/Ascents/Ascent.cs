@@ -69,9 +69,9 @@ public sealed class Ascent : AggregateRoot
             : Result.Success();
     }
 
-    public static Result<Ascent> Create(AscentDraft draft, DateOnly today)
+    public static Result<Ascent> Create(AscentDraft draft, DateOnly latestDate)
     {
-        Result validation = ValidateWithCompanions(draft.Details, today, draft.CompanionIds?.Count ?? 0);
+        Result validation = ValidateWithCompanions(draft.Details, latestDate, draft.CompanionIds?.Count ?? 0);
 
         if (validation.IsFailure)
         {
@@ -95,10 +95,10 @@ public sealed class Ascent : AggregateRoot
         return ascent;
     }
 
-    public Result Amend(AscentDetails details, DateOnly today, IReadOnlyCollection<Guid>? companionIds = null)
+    public Result Amend(AscentDetails details, DateOnly latestDate, IReadOnlyCollection<Guid>? companionIds = null)
     {
         IReadOnlyCollection<Guid> companions = companionIds ?? CompanionIds;
-        Result validation = ValidateWithCompanions(details, today, companions.Count);
+        Result validation = ValidateWithCompanions(details, latestDate, companions.Count);
 
         if (validation.IsFailure)
         {
@@ -210,16 +210,16 @@ public sealed class Ascent : AggregateRoot
     public bool IsAllowedBy(OwnerProfileExposure exposure, AscentAudience audience) =>
         AscentVisibilities.IsAllowedBy(exposure, Visibility, audience);
 
-    private static Result ValidateWithCompanions(AscentDetails details, DateOnly today, int companionCount)
+    private static Result ValidateWithCompanions(AscentDetails details, DateOnly latestDate, int companionCount)
     {
-        Result validation = Validate(details, today);
+        Result validation = Validate(details, latestDate);
 
         return validation.IsFailure ? validation : CheckCompanions(companionCount, details.Visibility);
     }
 
-    private static Result Validate(AscentDetails details, DateOnly today)
+    private static Result Validate(AscentDetails details, DateOnly latestDate)
     {
-        if (details.AscentDate > today)
+        if (details.AscentDate > latestDate)
         {
             return Result.Failure(AscentErrors.DateInFuture);
         }
