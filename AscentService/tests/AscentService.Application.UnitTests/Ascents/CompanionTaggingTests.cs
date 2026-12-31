@@ -32,7 +32,7 @@ public sealed class CompanionTaggingTests
 
     public CompanionTaggingTests()
     {
-        _dateTimeProvider.Today.Returns(AscentFactory.Today);
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.MorningUtc);
         _confirmedUserDirectory.IsConfirmedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _confirmedUserDirectory.IsConfirmedAsync(Unconfirmed, Arg.Any<CancellationToken>()).Returns(false);
         _deletedUserDirectory.IsDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);

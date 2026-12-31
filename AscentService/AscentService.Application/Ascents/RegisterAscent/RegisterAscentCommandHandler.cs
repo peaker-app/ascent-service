@@ -72,7 +72,7 @@ internal sealed class RegisterAscentCommandHandler(
         AscentDraft draft = new(
             command.UserId, peak.Value, command.ToDetails(), command.DeduplicationKey, companions.Value);
 
-        Result<Ascent> ascent = Ascent.Create(draft, dateTimeProvider.Today);
+        Result<Ascent> ascent = Ascent.Create(draft, LatestLocalDate.At(dateTimeProvider.UtcNow));
 
         if (ascent.IsFailure)
         {

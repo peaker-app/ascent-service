@@ -28,7 +28,8 @@ internal sealed class UpdateAscentCommandHandler(
             return companions;
         }
 
-        Result amendment = ascent.Amend(command.ToDetails(), dateTimeProvider.Today, companions.Value);
+        Result amendment = ascent.Amend(
+            command.ToDetails(), LatestLocalDate.At(dateTimeProvider.UtcNow), companions.Value);
 
         if (amendment.IsFailure)
         {

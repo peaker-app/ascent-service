@@ -31,7 +31,7 @@ public sealed class RegisterAscentCommandHandlerTests
 
     public RegisterAscentCommandHandlerTests()
     {
-        _dateTimeProvider.Today.Returns(AscentFactory.Today);
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.MorningUtc);
         _confirmedUserDirectory.IsConfirmedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _deletedUserDirectory.IsDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
         _handler = new RegisterAscentCommandHandler(
@@ -157,6 +157,30 @@ public sealed class RegisterAscentCommandHandlerTests
     {
         GivenTheCatalogResolves(AscentFactory.Aneto);
         RegisterAscentCommand command = AscentFactory.RegisterCommand(AscentFactory.Today.AddDays(1));
+
+        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+
+        result.Error.Should().Be(AscentErrors.DateInFuture);
+    }
+
+    [Fact]
+    public async Task Handle_WhenItIsAlreadyTomorrowForTheClimber_AcceptsTheirDate()
+    {
+        GivenTheCatalogResolves(AscentFactory.Aneto);
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.LateEveningUtc);
+        RegisterAscentCommand command = AscentFactory.RegisterCommand(AscentFactory.Today.AddDays(1));
+
+        Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_WithADateNobodyHasReachedYet_ReturnsDateInFuture()
+    {
+        GivenTheCatalogResolves(AscentFactory.Aneto);
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.LateEveningUtc);
+        RegisterAscentCommand command = AscentFactory.RegisterCommand(AscentFactory.Today.AddDays(2));
 
         Result<Guid> result = await _handler.Handle(command, CancellationToken.None);
 

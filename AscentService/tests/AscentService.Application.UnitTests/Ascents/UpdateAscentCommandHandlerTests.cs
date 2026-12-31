@@ -24,7 +24,7 @@ public sealed class UpdateAscentCommandHandlerTests
 
     public UpdateAscentCommandHandlerTests()
     {
-        _dateTimeProvider.Today.Returns(AscentFactory.Today);
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.MorningUtc);
         _handler = new UpdateAscentCommandHandler(
             _ascentRepository,
             new CompanionAccess(_relationshipDirectory, _confirmedUserDirectory, _deletedUserDirectory),
@@ -93,6 +93,18 @@ public sealed class UpdateAscentCommandHandlerTests
             CommandFor(ascent, ascentDate: AscentFactory.Today.AddDays(1)), CancellationToken.None);
 
         result.Error.Should().Be(AscentErrors.DateInFuture);
+    }
+
+    [Fact]
+    public async Task Handle_WhenItIsAlreadyTomorrowForTheClimber_AcceptsTheirDate()
+    {
+        Ascent ascent = GivenAnExistingAscent();
+        _dateTimeProvider.UtcNow.Returns(AscentFactory.LateEveningUtc);
+
+        Result result = await _handler.Handle(
+            CommandFor(ascent, ascentDate: AscentFactory.Today.AddDays(1)), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]

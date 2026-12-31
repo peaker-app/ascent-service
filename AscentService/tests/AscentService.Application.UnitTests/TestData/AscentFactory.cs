@@ -10,6 +10,8 @@ internal static class AscentFactory
     public const string SignedUrlPrefix = "https://res.cloudinary.test/image/authenticated/";
 
     public static readonly DateOnly Today = new(2026, 7, 25);
+    public static readonly DateTime MorningUtc = Today.ToDateTime(new TimeOnly(6, 0), DateTimeKind.Utc);
+    public static readonly DateTime LateEveningUtc = Today.ToDateTime(new TimeOnly(23, 0), DateTimeKind.Utc);
 
     public static readonly Guid OwnerId = Guid.Parse("0198f000-0000-7000-8000-000000000001");
 
