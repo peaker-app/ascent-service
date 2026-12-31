@@ -5,6 +5,7 @@ using AscentService.Application.Abstractions;
 using AscentService.Domain.Ascents;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace AscentService.Infrastructure.ExternalServices;
 
@@ -23,7 +24,7 @@ internal sealed class PeakCatalogHttpClient(HttpClient httpClient, ILogger<PeakC
                 ? Result.Failure<PeakSnapshot>(AscentErrors.PeakNotFound(peakId))
                 : await ReadSnapshotAsync(response, peakId, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
         {
             logger.LogWarning(exception, "The peak catalog is unreachable while resolving {PeakId}", peakId);
 
