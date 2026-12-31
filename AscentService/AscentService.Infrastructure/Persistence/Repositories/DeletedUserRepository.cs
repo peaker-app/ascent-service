@@ -8,9 +8,12 @@ internal sealed class DeletedUserRepository(AscentDbContext context) : IDeletedU
     public Task<DeletedUser?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
         context.DeletedUsers.FirstOrDefaultAsync(deletedUser => deletedUser.Id == userId, cancellationToken);
 
-    public async Task<IReadOnlyCollection<Guid>> ListUserIdsAsync(int limit, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyCollection<Guid>> ListUserIdsWithAscentsAsync(
+        int limit,
+        CancellationToken cancellationToken) =>
         await context.DeletedUsers
             .AsNoTracking()
+            .Where(deletedUser => context.Ascents.Any(ascent => ascent.UserId == deletedUser.Id))
             .OrderBy(deletedUser => deletedUser.DeletedAtUtc)
             .Select(deletedUser => deletedUser.Id)
             .Take(limit)

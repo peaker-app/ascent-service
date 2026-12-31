@@ -2,6 +2,7 @@ using AscentService.Application.Abstractions;
 using AscentService.Application.Ascents.Access;
 using AscentService.Domain.Ascents;
 using Common.Application.Abstractions;
+using Common.Application.Exceptions;
 using Common.Application.Messaging;
 using Common.Domain.Results;
 
@@ -80,9 +81,32 @@ internal sealed class RegisterAscentCommandHandler(
         }
 
         ascentRepository.Add(ascent.Value);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ascent.Value.Id;
+        return await SaveAsync(ascent.Value, command, cancellationToken);
+    }
+
+    private async Task<Result<Guid>> SaveAsync(
+        Ascent ascent,
+        RegisterAscentCommand command,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return ascent.Id;
+        }
+        catch (ConcurrencyConflictException) when (command.DeduplicationKey is not null)
+        {
+            Ascent? winner = await FindAlreadyRegisteredAsync(command, cancellationToken);
+
+            if (winner is null)
+            {
+                throw;
+            }
+
+            return winner.Id;
+        }
     }
 
     private async Task<Result<IReadOnlyList<Guid>>> ResolveCompanionsAsync(

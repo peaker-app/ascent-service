@@ -179,6 +179,18 @@ public sealed class RegisterAscentEndpointTests(AscentServiceApiFactory factory)
     }
 
     [Fact]
+    public async Task Register_AtTheSameTimeWithTheSameClientAscentId_AnswersTheSameIdToAll()
+    {
+        PeakSnapshot peak = factory.PeakCatalog.Register();
+        using HttpClient client = await factory.CreateConfirmedClientAsync(ApiTestHelpers.NewUserId());
+        object body = Body(peak.PeakId, clientAscentId: Guid.CreateVersion7());
+
+        Guid[] ids = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.RegisterAscentAsync(body)));
+
+        ids.Distinct().Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Register_TwiceWithTheSameClientAscentId_CreatesASingleAscent()
     {
         PeakSnapshot peak = factory.PeakCatalog.Register();

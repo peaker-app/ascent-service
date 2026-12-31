@@ -75,6 +75,20 @@ public sealed class DeletedAccountTests(AscentServiceApiFactory factory)
         remaining.Should().Be(0);
     }
 
+    [Fact]
+    public async Task Sweep_WithOlderDeletedUsersThanTheBatchHolds_StillReachesTheOneWithLeftovers()
+    {
+        await factory.SweepDeletedUsersAsync();
+        Guid older = ApiTestHelpers.NewUserId();
+        await factory.PublishUserDeletedAsync(NewMessage(older));
+        await factory.WaitForUserTombstoneAsync(older);
+        Guid userId = await GivenADeletedUserWithALeftoverAscentAsync();
+
+        await factory.SweepDeletedUsersAsync(maxUsers: 1);
+
+        (await factory.CountAscentsAsync(userId)).Should().Be(0);
+    }
+
     private async Task<Guid> GivenADeletedUserWithALeftoverAscentAsync()
     {
         Guid userId = ApiTestHelpers.NewUserId();

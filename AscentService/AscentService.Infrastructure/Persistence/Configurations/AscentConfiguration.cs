@@ -68,7 +68,7 @@ internal sealed class AscentConfiguration : EntityConfiguration<Ascent>
         builder.HasIndex(ascent => new { ascent.UserId, ascent.ClientAscentId })
             .IsUnique()
             .HasFilter("client_ascent_id IS NOT NULL")
-            .HasDatabaseName("ux_ascents_user_client_id");
+            .HasDatabaseName(AscentPhotoConcurrencyInterceptor.ClientAscentIdIndex);
     }
 
     private static void ConfigurePeakSnapshot(EntityTypeBuilder<Ascent> builder)
