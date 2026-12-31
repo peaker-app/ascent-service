@@ -6,6 +6,7 @@ using AscentService.Application.Abstractions;
 using AscentService.Domain.Ascents;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace AscentService.Infrastructure.ExternalServices;
 
@@ -29,7 +30,7 @@ internal sealed class AccountProfileHttpClient(HttpClient httpClient, ILogger<Ac
                 _ => Result.Failure<OwnerProfileExposure>(AscentErrors.ProfileDirectoryUnavailable)
             };
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException or JsonException)
         {
             logger.LogWarning(exception, "The profile directory could not resolve {UserId}", userId);
 

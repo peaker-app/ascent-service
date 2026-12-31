@@ -35,7 +35,8 @@ public static class DependencyInjection
         services.AddEventBus(configuration, new EventBusRegistration("ascent", bus =>
         {
             bus.AddConsumer<PeakRenamedConsumer>();
-            bus.AddTemporaryConsumer<PeakUpdatedConsumer>();
+            bus.AddConsumer<PeakUpdatedConsumer>();
+            bus.AddTemporaryConsumer<PeakCacheEvictionConsumer>();
             bus.AddTemporaryConsumer<ProfileUpdatedConsumer>();
             bus.AddTemporaryConsumer<FollowAcceptedConsumer>();
             bus.AddConsumer<UserDeletedConsumer>();

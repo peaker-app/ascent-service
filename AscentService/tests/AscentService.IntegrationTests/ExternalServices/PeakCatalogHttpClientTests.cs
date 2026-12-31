@@ -5,6 +5,7 @@ using AscentService.IntegrationTests.Fakes;
 using Common.Domain.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Polly.CircuitBreaker;
 using Xunit;
 
 namespace AscentService.IntegrationTests.ExternalServices;
@@ -63,6 +64,16 @@ public sealed class PeakCatalogHttpClientTests
         Result<PeakSnapshot> result = await CatalogOver(handler).GetSnapshotAsync(PeakId, CancellationToken.None);
 
         result.Error.Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_WhenTheCircuitIsOpen_ReturnsPeakCatalogUnavailable()
+    {
+        using StubHttpMessageHandler handler = StubHttpMessageHandler.Failing(new BrokenCircuitException());
+
+        Result<PeakSnapshot> result = await CatalogOver(handler).GetSnapshotAsync(PeakId, CancellationToken.None);
+
+        result.Error.Should().Be(AscentErrors.PeakCatalogUnavailable);
     }
 
     private static PeakCatalogHttpClient CatalogOver(HttpMessageHandler handler) =>

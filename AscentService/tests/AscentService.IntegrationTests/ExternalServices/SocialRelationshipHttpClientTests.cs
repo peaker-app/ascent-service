@@ -6,6 +6,7 @@ using AscentService.IntegrationTests.Fakes;
 using Common.Domain.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Polly.CircuitBreaker;
 using Xunit;
 
 namespace AscentService.IntegrationTests.ExternalServices;
@@ -64,6 +65,16 @@ public sealed class SocialRelationshipHttpClientTests
     public async Task GetAsync_WhenSocialTimesOut_ReturnsRelationshipDirectoryUnavailable()
     {
         using StubHttpMessageHandler handler = StubHttpMessageHandler.Failing(new TaskCanceledException("timeout"));
+
+        Result<OwnerRelationship> result = await DirectoryOver(handler).GetAsync(ViewerId, OwnerId, CancellationToken.None);
+
+        result.Error.Should().Be(AscentErrors.RelationshipDirectoryUnavailable);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenTheCircuitIsOpen_ReturnsRelationshipDirectoryUnavailable()
+    {
+        using StubHttpMessageHandler handler = StubHttpMessageHandler.Failing(new BrokenCircuitException());
 
         Result<OwnerRelationship> result = await DirectoryOver(handler).GetAsync(ViewerId, OwnerId, CancellationToken.None);
 

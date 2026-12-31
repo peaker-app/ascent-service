@@ -5,6 +5,7 @@ using AscentService.Application.Abstractions;
 using AscentService.Domain.Ascents;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace AscentService.Infrastructure.ExternalServices;
 
@@ -29,7 +30,7 @@ internal sealed class SocialRelationshipHttpClient(
                 ? Result.Failure<OwnerRelationship>(AscentErrors.RelationshipDirectoryUnavailable)
                 : new OwnerRelationship(relationship.Follows, relationship.Blocked);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException or JsonException)
         {
             logger.LogWarning(exception, "The relationship directory could not resolve {OwnerId}", ownerId);
 
@@ -56,7 +57,7 @@ internal sealed class SocialRelationshipHttpClient(
                     relationship => relationship.OwnerId,
                     relationship => new OwnerRelationship(relationship.Follows, relationship.Blocked));
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException or JsonException)
         {
             logger.LogWarning(exception, "The relationship directory could not resolve a batch of {Count} owners", ownerIds.Count);
 
